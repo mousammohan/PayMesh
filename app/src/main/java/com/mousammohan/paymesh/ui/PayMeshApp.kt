@@ -47,7 +47,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowOutward
-import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.SignalCellularAlt
@@ -157,7 +156,7 @@ import java.util.Locale
 
 internal enum class Screen {
     INSIGHTS, ALERTS, BANK, HELP,
-    ONBOARDING, SETUP, TEST_ROUTES, HOME, SCAN, PAY_QR, PAY_CONTACT, DIALPAD,
+    ONBOARDING, SETUP, TEST_ROUTES, HOME, SCAN, PAY_QR, PAY_CONTACT,
     QUEUE, HISTORY, SETTINGS, PRIVACY, DETAIL, WAITING,
 }
 
@@ -270,8 +269,9 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
                 val steps = if (ussd) Rails.ussdGuideSteps(row.payee, row.amount)
                     else Rails.ivrGuideSteps(row.payee, row.amount)
                 if (settings.overlayGuideEnabled) {
-                    GuideOverlayService.start(context, "PayMesh · ${row.amount.display()}",
-                        steps.joinToString("\n") { "• $it" }, row.id, settings.lowerCallVolume)
+                    GuideOverlayService.start(context, listOf(settings.bankName, if (settings.primarySimSlot>=0) "SIM ${settings.primarySimSlot+1}" else "", "Auto-fill on").filter{it.isNotBlank()}.joinToString("  ·  "),
+                        steps.joinToString("\n") { "• $it" }, row.id, settings.lowerCallVolume,
+                        row.amount.display(), row.payeeName.ifBlank { row.payee })
                 }
                 val opened = if (ussd) Dialer.dialUssd(context, offer.second ?: settings.ussdCode)
                     else Dialer.dialIvr(context, offer.second ?: settings.ivrNumber)
@@ -291,13 +291,6 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
         }
     }
 
-    // Dialpad one-action path: the dialpad display itself is the
-    // payee/amount confirmation, so no second review tap. The app
-    // prefills and dials; the user only checks the bank-shown name
-    // and enters the PIN in the bank session.
-    fun startPaymentDirect(intent: PaymentIntent, shortcut: String? = null) {
-        if (!starting && proposal == null) submit(intent to shortcut)
-    }
 
     LaunchedEffect(openIntentId) {
         if (openIntentId != null) {
@@ -311,9 +304,18 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
         proposal?.let { offer ->
             PaymentReview(offer.first, settings, { proposal = null }, { submit(offer) })
         }
-        if (starting) androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
-            Surface(shape = RoundedCornerShape(28.dp)) {
-                Column(Modifier.padding(28.dp)) { CircularProgressIndicator(); Text("Opening bank service…") }
+        if (starting) androidx.compose.ui.window.Dialog(onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(Modifier.size(44.dp))
+                    Spacer(Modifier.height(20.dp))
+                    Text("Dialing bank service…", style = MaterialTheme.typography.headlineMedium)
+                    Text("PayMesh is filling the details for you.\nCheck the name your bank shows, then enter PIN only in the bank prompt.",
+                        textAlign = TextAlign.Center)
+                }
             }
         }
         androidx.activity.compose.BackHandler(current !in listOf(Screen.HOME, Screen.ONBOARDING)) {
@@ -412,17 +414,10 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
                                     amount = amount, note = note,
                                     channel = HandoffChannel.USSD_99, source = qrSource,
                                     qrReference = payment.transactionRef, merchantCode = payment.merchantCode,
-                                ))
+                                ), Rails.prefilledUpiShortcut(payment.vpa, amount))
                             },
                             onBack = { screen = Screen.HOME })
                     } ?: run { screen = Screen.HOME }
-                    Screen.DIALPAD -> DialpadScreen(settings,
-                        onPay = { target, amount, channel, shortcut ->
-                            startPaymentDirect(PaymentIntent(
-                                payee = target, amount = amount,
-                                channel = channel, source = PaymentSource.MANUAL,
-                            ), shortcut)
-                        })
                     Screen.PAY_CONTACT -> PayContactScreen(settings,
                         onPay = { mobile, name, amount, note, channel, shortcut ->
                             startPayment(PaymentIntent(
@@ -470,9 +465,8 @@ private fun titleFor(screen: Screen): String = when (screen) {
     Screen.BANK -> "Bank services"
     Screen.ALERTS -> "Notifications"
     Screen.HOME -> "PayMesh"
-    Screen.DIALPAD -> "Dialpad"
     Screen.SETUP -> "Set up PayMesh"
-    Screen.TEST_ROUTES -> "Test payment routes"
+    Screen.TEST_ROUTES -> "Set up payments"
     Screen.PAY_QR -> "Pay by QR"
     Screen.PAY_CONTACT -> "Pay a phone number"
     Screen.QUEUE -> "Offline queue"
@@ -536,7 +530,8 @@ private fun SetupScreen(
     ) { sims = SimInfo.activeSims(context) }
 
     ScreenColumn {
-        Text("Choose your bank and SIM", style = MaterialTheme.typography.titleLarge)
+        Text("Set up", style = MaterialTheme.typography.headlineMedium)
+        Text("Choose the bank and SIM you use for UPI.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("PayMesh needs this only to warn you before dialling, for example when *99# " +
             "cannot work on Jio or a call would leave on the wrong SIM.")
         var search by remember { mutableStateOf("") }
@@ -568,7 +563,7 @@ private fun SetupScreen(
                     onClick = { primarySlot = sim.slot },
                     label = { Text(sim.label + if (sim.isDefaultVoice) " · default voice" else "") },
                 )
-                if (sim.isJio) Text("Jio: *99# USSD will not work on this SIM. Use 123PAY calls.",
+                if (sim.isJio) Text("Jio SIM: PayMesh will use the phone-number route automatically.",
                     color = MaterialTheme.colorScheme.error)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -615,7 +610,7 @@ private fun SetupScreen(
             },
             enabled = accepted && bank.isNotBlank() && (bank != "Other" || customBank.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Save and test routes") }
+        ) { Text("Continue") }
         TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
     }
 }
@@ -626,48 +621,97 @@ private fun TestRoutesScreen(settings: AppSettings, repo: PayMeshRepository, onD
     val scope = storageScope()
     var ussd by remember(settings.ussdTested) { mutableStateOf(settings.ussdTested) }
     var ivr by remember(settings.ivrTested) { mutableStateOf(settings.ivrTested) }
-    var triedUssd by remember(settings.ussdCode) { mutableStateOf(false) }
-    var triedIvr by remember(settings.ivrNumber) { mutableStateOf(false) }
+    var popup by remember { mutableStateOf<String?>(null) } // "ussd" | "ivr"
+    var dialing by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(false) }
+
     ScreenColumn {
-        if (unavailable) Text("Dialler unavailable. Check your phone app.", color = MaterialTheme.colorScheme.error)
-        Text("Check each route once", style = MaterialTheme.typography.titleLarge)
-        Text("Dial each service and stop before paying anything. If the bank menu or voice " +
-            "service answers, mark it working. You will see a warning before using an untested service.")
-        InfoCard("*99# USSD (QR payments)",
-            if (ussd) "Marked working on this phone." else "Not checked yet. Does not work on Jio.")
-        Button(onClick = {
-            triedUssd = Dialer.dialUssd(context, settings.ussdCode)
-            unavailable = !triedUssd
-        }) { Text("Dial ${settings.ussdCode}") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = triedUssd, onClick = {
-                ussd = true
-                scope.launch { repo.updateSettings { it.copy(ussdTested = true) } }
-            }) { Text("It worked") }
-            OutlinedButton(onClick = {
-                ussd = false
-                scope.launch { repo.updateSettings { it.copy(ussdTested = false) } }
-            }) { Text("No") }
+        Text("Set up payments", style = MaterialTheme.typography.headlineMedium)
+        Text("Choose a method to set up on your bank-linked SIM.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (unavailable) Text("Could not open the bank service. Check your phone app and SIM.",
+            color = MaterialTheme.colorScheme.error)
+        SetupMethodRow("Scan and pay", if (ussd) "Ready ✓" else "For QR payments") {
+            popup = "ussd"; dialing = false
         }
-        InfoCard("UPI 123PAY call (phone-number payments)",
-            (if (ivr) "Marked working. " else "Not checked yet. ") + Rails.IVR_VERIFY_NOTE)
-        Button(onClick = {
-            triedIvr = Dialer.dialIvr(context, settings.ivrNumber)
-            unavailable = !triedIvr
-        }) { Text("Call ${settings.ivrNumber}") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = triedIvr, onClick = {
-                ivr = true
-                scope.launch { repo.updateSettings { it.copy(ivrTested = true) } }
-            }) { Text("It worked") }
-            OutlinedButton(onClick = {
-                ivr = false
-                scope.launch { repo.updateSettings { it.copy(ivrTested = false) } }
-            }) { Text("No") }
+        SetupMethodRow("Pay a contact", if (ivr) "Ready ✓" else "For phone numbers") {
+            popup = "ivr"; dialing = false
         }
-        Text(Rails.CHARGES_NOTE)
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+        Text("You can set up one or both. Nothing is paid during setup.",
+            style = MaterialTheme.typography.bodySmall)
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+            Text("Continue")
+        }
+    }
+
+    popup?.let { kind ->
+        val isUssd = kind == "ussd"
+        AlertDialog(
+            onDismissRequest = { popup = null },
+            title = { Text(if (isUssd) "Set up scan and pay" else "Set up contact payments") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!dialing) {
+                        Text(if (isUssd)
+                            "PayMesh will connect to your bank using your phone's default calling SIM. Make sure it is the SIM linked to your bank."
+                        else
+                            "PayMesh will connect to your bank using your phone's default calling SIM. Make sure it is the SIM linked to your bank.")
+                        Text("Enter your UPI PIN only in your bank's own prompt. PayMesh never sees it.",
+                            style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(Modifier.size(22.dp))
+                            Text("Connecting to your bank…")
+                        }
+                        Text("Your bank's menu may take a few seconds to appear. " +
+                            "Follow the bank setup instructions, then return here. " +
+                            "If you see system error, tap It isn't working — PayMesh will guide you to the other route.")
+                    }
+                }
+            },
+            confirmButton = {
+                if (!dialing) {
+                    Button(onClick = {
+                        val opened = if (isUssd) Dialer.dialUssd(context, settings.ussdCode)
+                            else Dialer.dialIvr(context, settings.ivrNumber)
+                        unavailable = !opened
+                        dialing = opened
+                    }) { Text("Start setup call") }
+                } else {
+                    Button(onClick = {
+                        if (isUssd) { ussd = true; scope.launch { repo.updateSettings { it.copy(ussdTested = true) } } }
+                        else { ivr = true; scope.launch { repo.updateSettings { it.copy(ivrTested = true) } } }
+                        popup = null
+                    }) { Text("It's already set up") }
+                }
+            },
+            dismissButton = {
+                if (!dialing) TextButton(onClick = { popup = null }) { Text("Cancel") }
+                else TextButton(onClick = {
+                    if (isUssd) { ussd = false; scope.launch { repo.updateSettings { it.copy(ussdTested = false) } } }
+                    else { ivr = false; scope.launch { repo.updateSettings { it.copy(ivrTested = false) } } }
+                    popup = null
+                }) { Text("It isn't working") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SetupMethodRow(title: String, sub: String, click: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .background(MaterialTheme.colorScheme.surface)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+        .clickable { click() }.padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+        }
+        Text("›", style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -737,7 +781,7 @@ private fun PayQrScreen(
     val warnings = SimInfo.warnings(sims, settings.primarySimSlot, ussd = true)
     ScreenColumn {
         Text(payment.payeeName.ifBlank { "Pay a UPI ID" }, style = MaterialTheme.typography.titleLarge)
-        TextButton(onClick = onVoice) { Text("On Jio? Use a phone number with 123PAY") }
+        TextButton(onClick = onVoice) { Text("Not working? Pay a phone number instead") }
         if (payment.transactionRef.isNotBlank()) Text("Merchant reference · ${payment.transactionRef}")
         Text("Check the full UPI ID below and the name " +
             "the bank shows before entering your PIN. A tampered sticker QR can point to a fraudster.",
@@ -763,13 +807,13 @@ private fun PayQrScreen(
             modifier = Modifier.fillMaxWidth())
         warnings.forEach { InfoCard("Before you dial", it, Icons.Outlined.Warning) }
         if (amount != null) {
-            InfoCard("In the *99# menu",
+            InfoCard("What happens next",
                 Rails.ussdGuideSteps(payment.vpa, amount).joinToString("\n") { "• $it" })
         }
         Text(Rails.CHARGES_NOTE, style = MaterialTheme.typography.bodySmall)
         Button(onClick = { if (amount != null) onPay(amount, note.trim()) },
             enabled = check is Rails.AmountCheck.Ok, modifier = Modifier.fillMaxWidth()) {
-            Text("Review *99# payment")
+            Text("Continue")
         }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
     }
@@ -809,19 +853,16 @@ private fun PayContactScreen(
     var prefix by remember { mutableStateOf("") }
     val route = if (ussd) HandoffChannel.USSD_99 else HandoffChannel.IVR_123PAY
     val check = Rails.checkAmount(amount, route)
-    val shortcut = if (ussd && useShortcut && normalised != null && amount != null)
-        Rails.mobileShortcut(prefix, normalised, amount) else null
+    val shortcut = if (normalised != null && amount != null) {
+        if (ussd) (if (useShortcut) Rails.mobileShortcut(prefix, normalised, amount)
+            else Rails.prefilledMobileShortcut(normalised, amount))
+        else IvrCallString.build(settings.ivrNumber, normalised, amount)
+    } else null
     val warnings = SimInfo.warnings(sims, settings.primarySimSlot, ussd)
 
     ScreenColumn {
         Text("Pay by phone number · +91", style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!ussd, { ussd = false }, label = { Text("123PAY · Jio") })
-            FilterChip(ussd, { ussd = true }, label = { Text("*99# menu") })
-        }
-        if (jio) Text("For Jio, choose 123PAY and use the bank-registered SIM.")
-        Text(if (ussd) "Use a supported non-Jio SIM. Limit ₹5,000." else
-            "123PAY voice call. Whole rupees up to ₹4,999.")
+        Text("Enter the number and amount. PayMesh connects to your bank and fills the rest.")
         OutlinedButton(onClick = {
             if (ContactsRepository.hasPermission(context)) {
                 scope.launch { contacts = ContactsRepository.load(context); showContacts = true }
@@ -865,7 +906,7 @@ private fun PayContactScreen(
         }
         if (normalised != null && amount != null) {
             val steps = if (ussd) Rails.ussdGuideSteps(normalised, amount) else Rails.ivrGuideSteps(normalised, amount)
-            InfoCard(if (ussd) "Check the bank menu" else "On the 123PAY call",
+            InfoCard("What happens next",
                 steps.joinToString("\n") { "• $it" })
         }
         Text(if (ussd) Rails.CHARGES_NOTE else Rails.IVR_VERIFY_NOTE, style = MaterialTheme.typography.bodySmall)
@@ -874,7 +915,7 @@ private fun PayContactScreen(
                 onPay(normalised, name.trim(), amount, note.trim(), route, shortcut) },
             enabled = normalised != null && check is Rails.AmountCheck.Ok && (!ussd || !useShortcut || shortcut != null),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (ussd) "Review *99# payment" else "Review 123PAY payment") }
+        ) { Text("Continue") }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
     }
 
@@ -1007,7 +1048,7 @@ private fun WaitingScreen(
                             tint = MaterialTheme.colorScheme.primary)
                         Text("Waiting for your bank", style = MaterialTheme.typography.headlineMedium)
                         Text("${intent.amount.display()} to ${intent.payeeName.ifBlank { intent.payee }}")
-                        Text("Finish the bank ${if (intent.channel == HandoffChannel.USSD_99) "*99# menu" else "123PAY call"}, " +
+                        Text("Finish the bank session, " +
                             "then wait for the bank SMS. A call ending is not a confirmation.")
                         Text("Confirmation window: ${secondsLeft / 60}:${(secondsLeft % 60).toString().padStart(2, '0')}")
                         InfoCard("Share your debit SMS", "Open Messages, select the bank SMS, then Share → PayMesh. " +
@@ -1035,25 +1076,23 @@ private fun WaitingScreen(
                             Button(onClick = { smsPermission.launch(Manifest.permission.RECEIVE_SMS) },
                                 modifier = Modifier.fillMaxWidth()) { Text("Allow SMS access") }
                         }
-                        if (intent.channel == HandoffChannel.USSD_99) {
+                        run {
                             var fallbackUsed by remember(intent.id) { mutableStateOf(false) }
-                            InfoCard("*99# showed system error?",
-                                "Do not keep retrying *99#. First check no debit SMS arrived. " +
-                                "Try plain *99# once, or switch to the 123PAY voice route — it works on Airtel/SBI " +
-                                "when USSD fails. If your UPI PIN was rejected, do not guess it again: " +
-                                "123PAY uses the same UPI PIN, reset it in your bank app first.",
+                            InfoCard("Didn't work?",
+                                "First check no debit SMS arrived. If nothing was paid, " +
+                                "PayMesh can try another way automatically. " +
+                                "If your UPI PIN was rejected, do not guess it again — reset it in your bank app first.",
                                 Icons.Outlined.Warning)
                             Button(onClick = {
                                 fallbackUsed = true
-                                val ivr = IvrCallString.build(settings.ivrNumber, intent.payee, intent.amount)
-                                Dialer.dialIvr(context, ivr ?: settings.ivrNumber)
+                                if (intent.channel == HandoffChannel.USSD_99) {
+                                    val ivr = IvrCallString.build(settings.ivrNumber, intent.payee, intent.amount)
+                                    Dialer.dialIvr(context, ivr ?: settings.ivrNumber)
+                                } else {
+                                    Dialer.dialUssd(context, Rails.prefilledMobileShortcut(intent.payee, intent.amount) ?: "*99#")
+                                }
                             }, enabled = !fallbackUsed, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (fallbackUsed) "123PAY opened — finish that call" else "Use 123PAY instead (recommended)")
-                            }
-                            OutlinedButton(onClick = {
-                                fallbackUsed = true; Dialer.dialUssd(context, "*99#")
-                            }, enabled = !fallbackUsed, modifier = Modifier.fillMaxWidth()) {
-                                Text("Try plain *99# once")
+                                Text(if (fallbackUsed) "Connecting… finish the bank session" else "Try another way")
                             }
                         }
                         OutlinedButton(onClick = { retry = true }, modifier = Modifier.fillMaxWidth()) { Text("Open dialler again") }
@@ -1178,8 +1217,8 @@ private fun DetailScreen(intent: PaymentIntent, repo: PayMeshRepository, onDelet
         DetailRow("To", intent.payeeName.ifBlank { intent.payee })
         if (intent.payeeName.isNotBlank()) DetailRow("Payee ID / number", intent.payee)
         DetailRow("Route", when (intent.channel) {
-            HandoffChannel.USSD_99 -> "*99# USSD"
-            HandoffChannel.IVR_123PAY -> "UPI 123PAY call"
+            HandoffChannel.USSD_99 -> "Scan and pay"
+            HandoffChannel.IVR_123PAY -> "Pay a contact"
             else -> "Legacy record"
         })
         DetailRow("Source", intent.source.name.lowercase().replace('_', ' '))

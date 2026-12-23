@@ -18,6 +18,8 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ProgressBar
+import android.graphics.drawable.GradientDrawable
 
 /**
  * Small always-on-top guide shown while the bank USSD/IVR session runs in
@@ -38,9 +40,11 @@ class GuideOverlayService : Service() {
         val body = intent?.getStringExtra(EXTRA_BODY).orEmpty()
         val intentId = intent?.getStringExtra(EXTRA_INTENT_ID).orEmpty()
         val lowerVolume = intent?.getBooleanExtra(EXTRA_LOWER_VOLUME, false) == true
+        val amount = intent?.getStringExtra(EXTRA_AMOUNT).orEmpty()
+        val payee = intent?.getStringExtra(EXTRA_PAYEE).orEmpty()
         restoreVolume()
         timer.removeCallbacksAndMessages(null)
-        show(title, body, intentId)
+        show(title, body, intentId, amount, payee)
         if (root == null) {
             stopSelf()
             return START_NOT_STICKY
@@ -50,7 +54,7 @@ class GuideOverlayService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun show(title: String, body: String, intentId: String) {
+    private fun show(title: String, body: String, intentId: String, amount: String, payee: String) {
         removeView()
         val wm = getSystemService(WindowManager::class.java) ?: return
         windowManager = wm
@@ -59,16 +63,51 @@ class GuideOverlayService : Service() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            setBackgroundColor(Color.argb(248, 23, 22, 19))
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            gravity = android.view.Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = 0f
+                setColor(Color.rgb(14, 12, 11))
+            }
+            elevation = dp(12).toFloat()
         }
         container.addView(TextView(this).apply {
-            text = title; setTextColor(Color.rgb(245, 184, 140)); textSize = 16f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            text = "PayMesh"; setTextColor(Color.rgb(245, 184, 140)); textSize = 13f
+            gravity = android.view.Gravity.CENTER
         })
+        container.addView(TextView(this).apply {
+            text = "Processing payment"; setTextColor(Color.WHITE); textSize = 28f
+            gravity = android.view.Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(6), 0, dp(10))
+        })
+        container.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+        })
+        container.addView(TextView(this).apply {
+            text = "PayMesh is filling the details for you. Check the name your bank shows. " +
+                "Enter your UPI PIN only in the bank prompt — PayMesh never asks for it."
+            setTextColor(Color.rgb(220, 210, 200)); textSize = 15f
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(16))
+        })
+        container.addView(TextView(this).apply {
+            text = title; setTextColor(Color.rgb(245, 184, 140)); textSize = 14f
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, 0, 0, dp(10))
+        })
+        if (amount.isNotBlank() || payee.isNotBlank()) {
+            container.addView(TextView(this).apply {
+                text = listOf(amount, payee).filter { it.isNotBlank() }.joinToString("   ·   ")
+                setTextColor(Color.WHITE); textSize = 22f
+                gravity = android.view.Gravity.CENTER
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, 0, 0, dp(12))
+            })
+        }
         val details = TextView(this).apply {
             visibility = View.GONE
-            text = body; setTextColor(Color.rgb(247, 244, 239)); textSize = 13f
+            text = body; setTextColor(Color.rgb(220, 210, 200)); textSize = 13f
             setPadding(0, dp(6), 0, dp(10))
         }
         container.addView(details)
@@ -84,7 +123,7 @@ class GuideOverlayService : Service() {
         row.addView(Button(this).apply {
             visibility = if (checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED) View.VISIBLE else View.GONE
-            text = "End call"
+            text = "Cancel payment"
             setOnClickListener {
                 // Bank settlement can still follow a disconnected call.
                 endCall()
@@ -104,13 +143,12 @@ class GuideOverlayService : Service() {
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP
-            y = dp(24)
+            gravity = Gravity.CENTER
         }
         runCatching { wm.addView(container, params); root = container }
     }
@@ -158,14 +196,17 @@ class GuideOverlayService : Service() {
         private const val EXTRA_BODY = "body"
         private const val EXTRA_INTENT_ID = "intentId"
         private const val EXTRA_LOWER_VOLUME = "lowerVolume"
+        private const val EXTRA_AMOUNT = "amount"
+        private const val EXTRA_PAYEE = "payee"
 
         fun canDraw(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-        fun start(context: Context, title: String, body: String, intentId: String, lowerVolume: Boolean) {
+        fun start(context: Context, title: String, body: String, intentId: String, lowerVolume: Boolean, amount: String = "", payee: String = "") {
             if (!canDraw(context)) return
             val intent = Intent(context, GuideOverlayService::class.java).apply {
                 putExtra(EXTRA_TITLE, title); putExtra(EXTRA_BODY, body)
                 putExtra(EXTRA_INTENT_ID, intentId); putExtra(EXTRA_LOWER_VOLUME, lowerVolume)
+                putExtra(EXTRA_AMOUNT, amount); putExtra(EXTRA_PAYEE, payee)
             }
             runCatching { context.startService(intent) }
         }

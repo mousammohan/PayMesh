@@ -91,14 +91,11 @@ private data class Intro(val title: String, val highlight: String, val copy: Str
 @Composable
 internal fun OnboardingScreen(onDone: () -> Unit) {
     val pages = remember { listOf(
-        Intro("Pay without", "mobile data.", "Scan a UPI QR or pay a phone number with your bank and a cellular signal.", Icons.Outlined.SignalCellularAlt),
-        Intro("One bar", "is a start.", "Use your bank-registered SIM. Check service availability and charges with your operator.", Icons.Outlined.CellTower),
-        Intro("Scan the QR.", "Check the name.", "Read the full UPI ID. A sticker can be replaced. Verify the name in the bank menu.", Icons.Outlined.QrCodeScanner),
-        Intro("Pay using", "a phone number.", "Use 123PAY for a supported mobile number, including on Jio. Listen for the recipient name.", Icons.Outlined.Dialpad),
-        Intro("Your PIN stays", "with your bank.", "Never enter a PIN to receive money. Hide the guide before using the bank prompt.", Icons.Outlined.Lock),
-        Intro("Check your", "bank message.", "Share the debit SMS to PayMesh. Text can be forged. Always check your statement before paying again.", Icons.Outlined.Sms),
-        Intro("Bank to bank.", "No wallet.", "PayMesh guides the handoff. Your bank moves the money. History stays encrypted on your phone.", Icons.Outlined.AccountBalance),
-        Intro("Choose your", "bank and SIM.", "Test each route without sending money. No account or sign-in required.", Icons.Outlined.SimCard)
+        Intro("Pay without", "internet.", "No mobile data or Wi-Fi needed. You only need mobile signal — even one line can work.", Icons.Outlined.SignalCellularAlt),
+        Intro("Choose your", "bank and SIM.", "Pick the bank and the SIM linked to it. PayMesh uses that SIM to connect to your bank.", Icons.Outlined.SimCard),
+        Intro("Scan or pay", "a contact.", "Scan a QR code, or enter a phone number and amount. Check the name before you pay.", Icons.Outlined.QrCodeScanner),
+        Intro("Tap Continue.", "It works auto.", "PayMesh connects to your bank and fills the details for you. No manual dialling.", Icons.Outlined.Phone),
+        Intro("Your PIN stays", "with your bank.", "Enter your UPI PIN only in the bank prompt. PayMesh never asks for, sees, or stores it.", Icons.Outlined.Lock)
     ) }
     var index by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val page = pages[index]
@@ -108,7 +105,7 @@ internal fun OnboardingScreen(onDone: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Mark()
             Spacer(Modifier.weight(1f))
-            if (index < 7) TextButton(onClick = onDone) { Text("Skip") }
+            if (index < 4) TextButton(onClick = onDone) { Text("Skip") }
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -128,7 +125,7 @@ internal fun OnboardingScreen(onDone: () -> Unit) {
                     if (item == pages.first()) DotZero() else Icon(item.icon,null,Modifier.size(106.dp),tint=Peach)
                     Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Offline UPI",color=Paper,style=MaterialTheme.typography.labelLarge)
-                        Text("0${pages.indexOf(item)+1}  /  08",color=Peach,style=MaterialTheme.typography.labelMedium)
+                        Text("0${pages.indexOf(item)+1}  /  05",color=Peach,style=MaterialTheme.typography.labelMedium)
                     }
                     Text(if (item == pages.first()) "MOBILE DATA" else "PAYMESH   /   UPI", Modifier.align(Alignment.BottomCenter).padding(22.dp),
                         color = Quiet, letterSpacing = 2.sp, fontSize = 11.sp)
@@ -143,8 +140,8 @@ internal fun OnboardingScreen(onDone: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (index > 0) TextButton(onClick = { index-- }) { Text("Back") }
-            Button(onClick = { if (index == 7) onDone() else index++ },modifier = Modifier.weight(1f).heightIn(min=58.dp)) {
-                Text(if (index == 7) "Set up PayMesh" else "Continue")
+            Button(onClick = { if (index == 4) onDone() else index++ },modifier = Modifier.weight(1f).heightIn(min=58.dp)) {
+                Text(if (index == 4) "Set up PayMesh" else "Continue")
                 Spacer(Modifier.width(10.dp)); Icon(Icons.Outlined.ArrowForward,null)
             }
         }
@@ -211,6 +208,18 @@ private fun PaymentIntent.inSummary() = if (BuildConfig.AUTO_SMS)
 private fun List<PaymentIntent>.sumText() = PaymentRules.total(this)?.display() ?: "Total unavailable"
 
 @Composable
+private fun MethodCard(icon:ImageVector,title:String,sub:String,click:()->Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+        .border(1.dp,MaterialTheme.colorScheme.outlineVariant,RoundedCornerShape(20.dp))
+        .clickable{click()}.padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).background(Amber,CircleShape),contentAlignment=Alignment.Center){ Icon(icon,null,tint=Ink) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)){ Text(title,style=MaterialTheme.typography.titleMedium); Text(sub,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall) }
+        Icon(Icons.Outlined.ChevronRight,null,tint=Quiet)
+    }
+}
+
+@Composable
 internal fun Dashboard(settings: AppSettings, rows: List<PaymentIntent>, navigate:(Screen)->Unit,
                        open:(String)->Unit, enterId:(String)->Unit) {
     var phone by remember { mutableStateOf(false) }
@@ -254,25 +263,13 @@ internal fun Dashboard(settings: AppSettings, rows: List<PaymentIntent>, navigat
         }
         Reveal(85) {
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.background(MaterialTheme.colorScheme.surface,CircleShape).padding(4.dp)) {
-                    listOf("QR Pay","Phone Pay").forEachIndexed { i, name ->
-                        val chosen = (i==1)==phone
-                        val fill by animateColorAsState(if(chosen) Amber else Color.Transparent,
-                            tween(if(LocalMotion.current) 190 else 0),label="Payment mode")
-                        Box(Modifier.weight(1f).heightIn(min=48.dp).background(fill,CircleShape).clip(CircleShape)
-                            .clickable { phone=i==1 }.semantics { selected=chosen },contentAlignment=Alignment.Center) {
-                            Text(name, color=if(chosen) Ink else MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.SemiBold)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
-                    Action(Icons.Outlined.QrCodeScanner,"Scan QR",!phone) { navigate(Screen.SCAN) }
-                    Action(Icons.Outlined.Phone,"Phone",phone) { navigate(Screen.PAY_CONTACT) }
-                    Action(Icons.Outlined.Dialpad,"Dialpad") { navigate(Screen.DIALPAD) }
-                    Action(Icons.Outlined.AccountBalance,"Balance") { navigate(Screen.BANK) }
-                }
-                OutlinedButton(onClick={ if(phone) navigate(Screen.PAY_CONTACT) else typeId=true },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                    Text(if(phone) "Enter number or choose contact" else "Enter a UPI ID")
+                Text("Set up payments",style=MaterialTheme.typography.titleLarge)
+                Text("Choose a method on your bank-linked SIM.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                MethodCard(Icons.Outlined.QrCodeScanner,"Scan and pay","For QR payments") { navigate(Screen.SCAN) }
+                MethodCard(Icons.Outlined.Contacts,"Pay a contact","For phone numbers") { navigate(Screen.PAY_CONTACT) }
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick={typeId=true},modifier=Modifier.weight(1f).heightIn(min=48.dp)) { Text("Enter UPI ID") }
+                    OutlinedButton(onClick={navigate(Screen.BANK)},modifier=Modifier.weight(1f).heightIn(min=48.dp)) { Text("Balance") }
                 }
             }
         }
@@ -345,7 +342,7 @@ internal fun Insights(rows:List<PaymentIntent>) {
         }
         if(confirmed.isEmpty()) Text("No matches in this period.")
         Text("By route",style=MaterialTheme.typography.titleLarge)
-        for ((channel,label) in listOf(HandoffChannel.USSD_99 to "*99#", HandoffChannel.IVR_123PAY to "123PAY")) {
+        for ((channel,label) in listOf(HandoffChannel.USSD_99 to "Scan and pay", HandoffChannel.IVR_123PAY to "Pay a contact")) {
             val part = confirmed.filter { it.channel==channel }
             Text("$label   ·   ${part.size}   ·   ${part.sumText()}")
             LinearProgressIndicator(progress={progress.value * part.size / confirmed.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
@@ -363,20 +360,18 @@ internal fun PaymentReview(row:PaymentIntent, settings:AppSettings, cancel:()->U
     val context=LocalContext.current
     val sims=SimInfo.activeSims(context)
     val ussd=row.channel==HandoffChannel.USSD_99
-    val tested=if(ussd) settings.ussdTested else settings.ivrTested
-    AlertDialog(onDismissRequest=cancel,title={Text("Review payment")}, text={
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    AlertDialog(onDismissRequest=cancel,
+        title={Text(if(ussd) "Scan and pay" else "Pay a contact")},
+        text={ Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(row.amount.display(),style=MaterialTheme.typography.headlineMedium)
-            Text(row.payee, fontWeight=FontWeight.Bold)
-            if(row.payeeName.isNotBlank()) Text(row.payeeName)
-            if(row.qrReference.isNotBlank()) Text("Merchant reference · ${row.qrReference}")
-            Text(if(ussd) "*99# · Send money" else "123PAY · ${settings.ivrNumber}")
-            if(!tested) Text("Untested route. Verify service availability before using it.",color=MaterialTheme.colorScheme.error)
-            SimInfo.warnings(sims,settings.primarySimSlot,ussd).forEach { Text(it) }
-            Text("Check the SIM and the recipient shown by your bank. Opening the dialler does not confirm payment.")
-        }
-    }, confirmButton={ TextButton(onClick=proceed) { Text(if(tested) "Open dialler" else "Continue untested") } },
-        dismissButton={ TextButton(onClick=cancel) { Text("Back") } })
+            Text("To ${row.payeeName.ifBlank{row.payee}}",fontWeight=FontWeight.Bold)
+            Text(if(ussd) "PayMesh will connect to your bank and fill the payee and amount for you. Check the name your bank shows, then enter your UPI PIN only in the bank prompt."
+                else "PayMesh will connect to your bank and fill the number and amount for you. Listen for the recipient name, then enter your UPI PIN only on the bank call.")
+            SimInfo.warnings(sims,settings.primarySimSlot,ussd).forEach { Text(it,color=MaterialTheme.colorScheme.error) }
+            Text("PayMesh never asks for your PIN.",style=MaterialTheme.typography.bodySmall)
+        }},
+        confirmButton={ Button(onClick=proceed){ Text("Start payment") } },
+        dismissButton={ TextButton(onClick=cancel){ Text("Cancel") } })
 }
 
 @Composable

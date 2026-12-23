@@ -40,7 +40,7 @@ history stays encrypted on your phone.
 
 ## Features
 
-- Inbuilt dialpad: enter mobile number or UPI ID + amount, quick *99# / 123PAY / balance / statement keys, prefilled bank routes
+- Clean two-method flow: Scan and pay (*99#) or Pay a contact (123PAY), with a popup that dials and fills payee + amount automatically
 - QR scan (camera or gallery), enter UPI ID, pay phone number or contact
 - QR Pay / Phone Pay routes: `*99#` USSD menu and 123PAY voice call
   (Jio users: use the 123PAY route — `*99#` does not work on Jio)
