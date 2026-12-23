@@ -300,6 +300,7 @@ fun PayMeshApp(openIntentId: String? = null) {
                     Screen.HISTORY -> HistoryScreen(intents,
                         onDetail = { selectedId = it; screen = Screen.DETAIL })
                     Screen.SETTINGS -> SettingsScreen(settings, repo,
+                        onTutorial = { screen = Screen.ONBOARDING },
                         onPrivacy = { screen = Screen.PRIVACY },
                         onSetup = { screen = Screen.SETUP },
                         onTest = { screen = Screen.TEST_ROUTES },
@@ -403,14 +404,33 @@ private fun OnboardingScreen(onDone: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }
     val pages = listOf(
         Triple("Pay without mobile data",
-            "PayMesh guides you into the bank's own *99# USSD menu or the UPI 123PAY voice call. " +
-                "No internet, no PayMesh account, no wallet to top up.", Icons.Filled.QrCodeScanner),
-        Triple("Your PIN stays with your bank",
-            "You enter your UPI PIN only inside the bank menu or call. PayMesh never asks for it, " +
-                "never sees it, and uses no accessibility service. Receiving money never needs a scan or PIN.", Icons.Filled.CheckCircle),
-        Triple("The bank SMS decides",
-            "A payment is marked confirmed only when your bank's confirmation SMS matches the amount. " +
-                "If no SMS arrives, PayMesh says unverified, never success.", Icons.Filled.Schedule),
+            "PayMesh guides you into your bank's own *99# USSD menu or the UPI 123PAY voice call. " +
+                "No internet, no PayMesh account, no wallet to top up. One bar of signal is enough.",
+            Icons.Filled.QrCodeScanner),
+        Triple("1 · Scan a shop QR",
+            "Tap Scan, point at the shop's UPI QR, and check the full UPI ID. The name inside a QR " +
+                "is not bank-verified — a tampered sticker can point to a fraudster, so confirm the " +
+                "name your bank shows before entering your PIN.",
+            Icons.Filled.QrCodeScanner),
+        Triple("2 · Or pay a phone number",
+            "Tap Pay a phone number, pick a contact or type the number, and enter whole rupees " +
+                "up to ₹4,999. 123PAY pays mobile numbers — it cannot pay a letter-based UPI ID from a QR.",
+            Icons.Filled.Contacts),
+        Triple("3 · Finish in *99# or 123PAY",
+            "PayMesh dials *99# for QR payments or the 123PAY number for contacts and shows the steps " +
+                "on screen. *99# does not work on Jio — use 123PAY there. Your UPI PIN goes only into " +
+                "the bank menu or call, never into PayMesh.",
+            Icons.Filled.Phone),
+        Triple("4 · Wait for the bank SMS",
+            "A payment counts as confirmed only when your bank's SMS matches the exact amount. " +
+                "No matching SMS means unverified, never success — check your bank before paying again. " +
+                "You can also paste the bank message if SMS permission is off.",
+            Icons.Filled.Schedule),
+        Triple("Stay safe",
+            "Receiving money never needs a QR scan, PIN or OTP. PIN means money out. Fake bank SMS " +
+                "and fake customer-care numbers exist — verify in your bank app before releasing goods, " +
+                "and install PayMesh only from a source you trust.",
+            Icons.Filled.CheckCircle),
     )
     ScreenColumn {
         Spacer(Modifier.height(24.dp))
@@ -424,6 +444,9 @@ private fun OnboardingScreen(onDone: () -> Unit) {
                 Text(body)
             }
         }
+        Text("Step ${page + 1} of ${pages.size}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pages.indices.forEach { index ->
                 AssistChip(onClick = { page = index },
@@ -431,10 +454,15 @@ private fun OnboardingScreen(onDone: () -> Unit) {
             }
         }
         Button(onClick = { if (page < pages.lastIndex) page++ else onDone() },
-            modifier = Modifier.fillMaxWidth()) {
-            Text(if (page < pages.lastIndex) "Next" else "Get started")
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(if (page < pages.lastIndex) "Next" else "Get started", fontWeight = FontWeight.SemiBold)
         }
-        if (page > 0) OutlinedButton(onClick = { page-- }, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (page > 0) OutlinedButton(onClick = { page-- },
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Back") }
+            if (page < pages.lastIndex) TextButton(onClick = onDone,
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Skip tutorial") }
+        }
     }
 }
 
@@ -1238,6 +1266,7 @@ private fun formatDate(millis: Long): String =
 @Composable
 private fun SettingsScreen(
     settings: AppSettings, repo: PayMeshRepository,
+    onTutorial: () -> Unit,
     onPrivacy: () -> Unit, onSetup: () -> Unit, onTest: () -> Unit, onReset: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1357,6 +1386,10 @@ private fun SettingsScreen(
             Text("Reset app data")
         }
 
+        Text("Help", style = MaterialTheme.typography.titleLarge)
+        OutlinedButton(onClick = onTutorial, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text("Replay tutorial")
+        }
         Text("About", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onPrivacy, modifier = Modifier.fillMaxWidth()) { Text("Privacy") }
         Text("PayMesh 1.0.0 by Mousam Mohan. A guide into *99# USSD and UPI 123PAY. " +
