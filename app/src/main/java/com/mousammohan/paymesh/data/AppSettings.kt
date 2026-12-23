@@ -14,6 +14,7 @@ data class AppSettings(
     val ivrTested: Boolean = false,
     val setupSkipped: Boolean = false,
     val ivrNumber: String = "08045163666",
+    val ussdCode: String = "*99#",
     val smsGatewayNumber: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.TEAL,

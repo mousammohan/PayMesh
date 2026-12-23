@@ -10,7 +10,7 @@ import com.mousammohan.paymesh.domain.Rails
 /** Opens the system dialler / messaging app. The user always confirms there. */
 object Dialer {
 
-    fun dialUssd(context: Context): Boolean = dial(context, Rails.USSD_CODE)
+    fun dialUssd(context: Context, code: String = Rails.USSD_CODE): Boolean = dial(context, code)
 
     fun dialIvr(context: Context, number: String): Boolean = dial(context, number)
 

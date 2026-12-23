@@ -25,7 +25,7 @@ object ResultNotifier {
             )
         }
         val title = when (intent.status) {
-            PaymentStatus.CONFIRMED -> "Payment confirmed by your bank"
+            PaymentStatus.CONFIRMED -> "Bank SMS matches your payment"
             PaymentStatus.FAILED -> "Payment failed"
             else -> "Payment update"
         }

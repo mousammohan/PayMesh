@@ -33,6 +33,13 @@ class DomainTest {
         assertEquals(QrParseResult.Reason.UNSUPPORTED_CURRENCY,
             (UpiQrParser.parse("upi://pay?pa=a@okbank&cu=USD") as QrParseResult.Error).reason)
     }
+    @Test fun dynamicQrAndCardQr() {
+        val r = UpiQrParser.parse("upi://pay?pa=shop@okbank&pn=Shop&am=199&tr=BILL123&mc=5411")
+        assertTrue(r is QrParseResult.Ok)
+        assertEquals(true, (r as QrParseResult.Ok).payment.isDynamic)
+        assertEquals(QrParseResult.Reason.CARD_QR,
+            (UpiQrParser.parse("00020101021226870010A000000524") as QrParseResult.Error).reason)
+    }
     @Test fun mobileNormalise() {
         assertEquals("9876543210", Rails.normaliseIndianMobile("+91 98765 43210"))
         assertEquals("9876543210", Rails.normaliseIndianMobile("09876543210"))

@@ -10,9 +10,16 @@ object Rails {
     const val USSD_LIMIT_RUPEES = 5_000L
     // Widely listed 123PAY IVR numbers; some banks list their own. The user
     // can change the number in Settings and should verify it with their bank.
-    val IVR_NUMBERS = listOf("08045163666", "08045163581", "6366200200")
-    const val CHARGES_NOTE = "Bank/telecom charges may apply on *99# or IVR calls. Check with your bank."
-    const val IVR_VERIFY_NOTE = "IVR numbers can differ by bank. Verify the number with your bank if the call does not connect."
+    val IVR_NUMBERS = listOf("08045163666", "08045163581", "6366200200", "9188123123")
+    const val CHARGES_NOTE = "*99# USSD charges are nil since TRAI's 2022 amendment. IVR call charges are not officially nil; check with your bank/operator."
+    const val IVR_VERIFY_NOTE = "123PAY uses shared NPCI IVR numbers (9188123123 is PNB's). Speak your bank name on the call; verify at call time, support varies by bank."
+    /** Direct *99# language codes, skipping the language menu. */
+    val USSD_LANGUAGES = linkedMapOf(
+        "English / menu" to "*99#", "Hindi" to "*99*22#", "Tamil" to "*99*23#",
+        "Telugu" to "*99*24#", "Malayalam" to "*99*25#", "Kannada" to "*99*26#",
+        "Gujarati" to "*99*27#", "Marathi" to "*99*28#", "Bengali" to "*99*29#",
+        "Punjabi" to "*99*30#", "Assamese" to "*99*31#", "Oriya" to "*99*32#",
+    )
     const val IVR_LIMIT_RUPEES = 10_000L
     /** PayMesh safety cap, below the official ₹10,000 123PAY limit. Not the rail limit. */
     const val IVR_APP_CAP_RUPEES = 4_999L

@@ -25,6 +25,10 @@ object SmsIngestion {
             is ConfirmationResult.Success -> {
                 if (result.amount == null || result.amount.paise != intent.amount.paise) {
                     false // not this payment's confirmation; window stays open
+                } else if (result.bankReference != null &&
+                    !repo.claimSms("rrn:" + result.bankReference)
+                ) {
+                    false // replayed confirmation reference; never confirm twice
                 } else {
                     val done = intent.confirmed(result.bankReference, ConfirmationParser.excerpt(result))
                         .copy(payeeName = intent.payeeName.ifBlank { result.payeeName.orEmpty() })

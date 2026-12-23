@@ -170,7 +170,7 @@ fun PayMeshApp(openIntentId: String? = null) {
                 )
             }
             val dialled = if (waiting.channel == HandoffChannel.USSD_99) {
-                Dialer.dialUssd(context)
+                Dialer.dialUssd(context, settings.ussdCode)
             } else {
                 Dialer.dialIvr(context, settings.ivrNumber)
             }
@@ -352,7 +352,7 @@ private fun OnboardingScreen(onDone: () -> Unit) {
                 "No internet, no PayMesh account, no wallet to top up.", Icons.Filled.QrCodeScanner),
         Triple("Your PIN stays with your bank",
             "You enter your UPI PIN only inside the bank menu or call. PayMesh never asks for it, " +
-                "never sees it, and uses no accessibility service.", Icons.Filled.CheckCircle),
+                "never sees it, and uses no accessibility service. Receiving money never needs a scan or PIN.", Icons.Filled.CheckCircle),
         Triple("The bank SMS decides",
             "A payment is marked confirmed only when your bank's confirmation SMS matches the amount. " +
                 "If no SMS arrives, PayMesh says unverified, never success.", Icons.Filled.Schedule),
@@ -498,7 +498,7 @@ private fun TestRoutesScreen(settings: AppSettings, repo: PayMeshRepository, onD
         InfoCard("*99# USSD (QR payments)",
             if (ussd) "Marked working on this phone." else "Not checked yet. Does not work on Jio.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { Dialer.dialUssd(context) }) { Text("Dial *99#") }
+            Button(onClick = { Dialer.dialUssd(context, settings.ussdCode) }) { Text("Dial *99#") }
             OutlinedButton(onClick = {
                 ussd = true
                 scope.launch { repo.updateSettings { it.copy(ussdTested = true) } }
@@ -636,6 +636,13 @@ private fun PayQrScreen(
     val warnings = SimInfo.warnings(sims, settings.primarySimSlot, ussd = true)
     ScreenColumn {
         Text(payment.payeeName.ifBlank { "QR payee" }, style = MaterialTheme.typography.titleLarge)
+        Text("Name in QR, not bank-verified. Check the full UPI ID below and the name " +
+            "the bank shows before entering your PIN. A tampered sticker QR can point to a fraudster.",
+            style = MaterialTheme.typography.bodySmall)
+        if (payment.isDynamic) {
+            InfoCard("Bill QR", "This is a per-bill QR with a fixed amount. It may expire; " +
+                "if the bank rejects it, ask the merchant for a fresh code.", Icons.Filled.Warning)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(payment.vpa, Modifier.weight(1f))
             IconButton(onClick = { Dialer.copyText(context, "UPI ID", payment.vpa) }) {
@@ -644,6 +651,7 @@ private fun PayQrScreen(
         }
         OutlinedTextField(amountText, { amountText = it }, label = { Text("Amount in rupees") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            enabled = !payment.isDynamic,
             modifier = Modifier.fillMaxWidth())
         if (check is Rails.AmountCheck.Error && amountText.isNotBlank()) {
             Text(check.message, color = MaterialTheme.colorScheme.error)
@@ -842,9 +850,11 @@ private fun WaitingScreen(
             PaymentStatus.CONFIRMED -> {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null,
                     tint = statusColour(intent.status))
-                Text("Bank confirmed", style = MaterialTheme.typography.headlineMedium)
+                Text("Bank SMS matches", style = MaterialTheme.typography.headlineMedium)
                 Text("${intent.amount.display()} to ${intent.payeeName.ifBlank { intent.payee }}")
                 intent.confirmationExcerpt?.let { Text(it) }
+                Text("Verify in your bank app/statement before releasing goods. " +
+                    "A fake SMS can copy bank wording.", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { GuideOverlayService.stop(context); Dialer.clearClipboard(context); onDone() },
                     modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
@@ -879,7 +889,7 @@ private fun WaitingScreen(
                         modifier = Modifier.fillMaxWidth()) { Text("Allow SMS access") }
                 }
                 OutlinedButton(onClick = {
-                    if (intent.channel == HandoffChannel.USSD_99) Dialer.dialUssd(context)
+                    if (intent.channel == HandoffChannel.USSD_99) Dialer.dialUssd(context, settings.ussdCode)
                     else Dialer.dialIvr(context, settings.ivrNumber)
                 }, modifier = Modifier.fillMaxWidth()) { Text("Open dialler again") }
                 OutlinedTextField(pasteText, { pasteText = it },
@@ -1073,6 +1083,21 @@ private fun SettingsScreen(
                 label = { Text(number) })
         }
         Text(Rails.IVR_VERIFY_NOTE, style = MaterialTheme.typography.bodySmall)
+        Text("*99# language", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Rails.USSD_LANGUAGES.entries.take(6).forEach { (label, code) ->
+                FilterChip(selected = settings.ussdCode == code,
+                    onClick = { scope.launch { repo.updateSettings { it.copy(ussdCode = code) } } },
+                    label = { Text(label) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Rails.USSD_LANGUAGES.entries.drop(6).forEach { (label, code) ->
+                FilterChip(selected = settings.ussdCode == code,
+                    onClick = { scope.launch { repo.updateSettings { it.copy(ussdCode = code) } } },
+                    label = { Text(label) })
+            }
+        }
 
         Text("During a payment", style = MaterialTheme.typography.titleLarge)
         ToggleRow("On-screen guide over the dialler", settings.overlayGuideEnabled) { value ->
@@ -1200,6 +1225,13 @@ private fun PrivacyScreen() {
             "sees, or stores it, and uses no accessibility service.")
         Text("Backups", style = MaterialTheme.typography.titleMedium)
         Text("Payment history and settings are excluded from cloud backup and device transfer.")
+        Text("Stay safe", style = MaterialTheme.typography.titleMedium)
+        Text("• Receiving money never needs a QR scan, PIN or OTP. PIN means money out.\n" +
+            "• A sticker QR can be tampered with; confirm the payee name with the merchant.\n" +
+            "• Fake bank SMS and fake customer-care numbers exist. Use numbers on your card " +
+            "or official bank app only.\n" +
+            "• Sudden loss of network can mean SIM swap; contact your operator and bank.\n" +
+            "• Install PayMesh only from a source you trust and keep Play Protect on.")
         Text("Deleting data", style = MaterialTheme.typography.titleMedium)
         Text("Clear history or reset app data any time in Settings. Uninstalling removes everything.")
     }

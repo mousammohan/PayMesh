@@ -81,6 +81,30 @@ class ConfirmationParserTest {
             ConfirmationParser.parse("Your prepaid recharge of Rs 239 is active"))
     }
 
+    @Test fun sbiStyleNoCurrencyMarker() {
+        val r = ConfirmationParser.parse("A/C X1234 debited by 450.0 trf to KIRANA STORE Refno 612345678901")
+        assertTrue(r is ConfirmationResult.Success)
+        assertEquals(45000L, (r as ConfirmationResult.Success).amount?.paise)
+    }
+    @Test fun hdfcSentStyle() {
+        val r = ConfirmationParser.parse("Sent Rs.450.00 From A/c *1234 To KIRANA STORE Ref 612345678901")
+        assertTrue(r is ConfirmationResult.Success)
+    }
+    @Test fun willBeDebitedRejected() {
+        assertEquals(ConfirmationResult.Unrecognised,
+            ConfirmationParser.parse("Rs 499 will be debited tomorrow for your mandate"))
+    }
+    @Test fun senderAllowlistAndPromo() {
+        assertEquals(true, ConfirmationParser.isKnownBankSender("VM-SBIINB-S"))
+        assertEquals(true, ConfirmationParser.isKnownBankSender("AD-HDFCBK-T"))
+        assertEquals(false, ConfirmationParser.isPlausibleBankSender("AD-HDFCBK-P"))
+        assertEquals(false, ConfirmationParser.isKnownBankSender("AD-RANDOM"))
+    }
+    @Test fun rrnPlausibility() {
+        assertEquals(true, ConfirmationParser.isPlausibleRrn("612345678901"))
+        assertEquals(false, ConfirmationParser.isPlausibleRrn("699945678901"))
+        assertEquals(false, ConfirmationParser.isPlausibleRrn("123"))
+    }
     @Test fun failurePayeeNotAbsorbed() {
         val result = ConfirmationParser.parse("Rs 200 paid to Kirana Store has failed")
         assertTrue(result is ConfirmationResult.Failure)

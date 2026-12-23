@@ -27,6 +27,9 @@ object ConfirmationParser {
     private val referencePattern = Regex("""PM-[A-Z0-9]{6}""", RegexOption.IGNORE_CASE)
     private val amountPattern =
         Regex("""(?:Rs\.?|INR|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val bareAmountPattern =
+        Regex("""\b(?:debited by|sent|paid|transferred)\s+(?:rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
+            RegexOption.IGNORE_CASE)
     private val bankRefPattern =
         Regex("""(?:ref(?:erence)?(?:\s*(?:no|number|id))?|utr|txn(?:\s*id)?|rrn)\s*[:\-]?\s*([A-Za-z0-9]{8,22})""",
             RegexOption.IGNORE_CASE)
@@ -36,16 +39,18 @@ object ConfirmationParser {
 
     private val failureWords = listOf(
         "failed", "declined", "rejected", "unsuccessful", "could not be processed",
-        "transaction declined", "payment declined", "not successful", "reversed",
+        "transaction declined", "payment declined", "not successful", "reversed", "refunded", "refund processed",
     )
     private val debitWords = listOf(
         "debited", "paid", "sent", "transferred", "payment successful",
-        "successfully paid", "txn successful", "transaction successful", "purchase of",
+        "successfully paid", "txn successful", "transaction successful", "purchase of", "spent on", "spent at",
     )
     private val creditWords = listOf("credited", "received", "deposited", "refund")
     private val rejectWords = listOf(
         "otp", "one time password", "offer", "discount", "cashback offer",
         "win ", "congratulations", "apply now", "loan", "pre-approved",
+        "will be debited", "will be deducted", "mandate", "bill due", "payment due",
+        "emi due", "minimum amount due",
     )
 
     fun parse(message: String): ConfirmationResult {
@@ -78,6 +83,11 @@ object ConfirmationParser {
             val parsed = Money.parse(match.groupValues[1].replace(",", ""))
             if (parsed != null && parsed.paise > 0) return parsed
         }
+        // Some banks omit the currency marker: "debited by 450.0".
+        bareAmountPattern.find(message)?.let { match ->
+            val parsed = Money.parse(match.groupValues[1].replace(",", ""))
+            if (parsed != null && parsed.paise > 0) return parsed
+        }
         return null
     }
 
@@ -97,12 +107,40 @@ object ConfirmationParser {
      * or short codes, not from a personal 10-digit mobile number. A personal
      * number claiming "payment successful" is treated as a spoof attempt.
      */
+    /** Known bank DLT header cores. Headers change; unknown bank-like
+     *  headers still pass plausibility, promotional (-P) never does. */
+    val BANK_HEADER_CORES = setOf(
+        "SBIBNK", "SBIINB", "SBIPSG", "SBIUPI", "HDFCBK", "HDFCBN", "ICICIB", "ICICIBK",
+        "AXISBK", "AXSBKT", "AXSBKS", "KOTAKB", "PNBSMS", "PNBBNK", "BOBTXN", "BOBMSG",
+        "BOBSMS", "CANBNK", "UNIONB", "YESBNK", "IDFCFB", "INDUSB", "CENTBK", "IOBBNK",
+        "MAHABK", "PSBBNK", "UCOBNK", "FEDBNK", "RBLBNK", "BANDHN", "AUBANK",
+    )
+
+    fun senderCore(sender: String): String {
+        var s = sender.trim().uppercase()
+        // Strip 2-letter route prefix (AD-, VM-, VK-...) and -T/-S/-P suffix.
+        s = s.replace(Regex("""^[A-Z]{2}[-_]"""), "")
+        s = s.replace(Regex("""[-_][A-Z]$"""), "")
+        return s.filter { it.isLetterOrDigit() }
+    }
+
+    fun isKnownBankSender(sender: String): Boolean = senderCore(sender) in BANK_HEADER_CORES
+
     fun isPlausibleBankSender(sender: String): Boolean {
         val s = sender.trim()
         if (s.isEmpty()) return false
+        if (s.uppercase().endsWith("-P") || s.uppercase().endsWith("_P")) return false
         val digits = s.filter { it.isDigit() }
         if (digits.length == 10 && s.all { it.isDigit() || it == '+' || it == ' ' }) return false
         return s.any { it.isLetter() } || digits.length in 4..6
+    }
+
+    /** RRN is 12 digits: year digit + day-of-year + sequence. Plausibility
+     *  and replay check only; it is forgeable and proves nothing alone. */
+    fun isPlausibleRrn(ref: String?): Boolean {
+        if (ref == null || ref.length != 12 || !ref.all { it.isDigit() }) return false
+        val day = ref.substring(1, 4).toIntOrNull() ?: return false
+        return day in 1..366
     }
 
     fun fingerprint(sender: String, message: String): String {

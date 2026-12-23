@@ -8,12 +8,17 @@ data class UpiQrPayment(
     val amount: Money? = null,
     val note: String = "",
     val currency: String = "INR",
-)
+    val transactionRef: String = "",
+    val merchantCode: String = "",
+) {
+    /** Dynamic per-bill QR: amount is fixed and may expire server-side. */
+    val isDynamic: Boolean get() = transactionRef.isNotBlank()
+}
 
 sealed interface QrParseResult {
     data class Ok(val payment: UpiQrPayment) : QrParseResult
     data class Error(val reason: Reason) : QrParseResult
-    enum class Reason { NOT_UPI, NO_PAYEE, INVALID_VPA, INVALID_AMOUNT, UNSUPPORTED_CURRENCY, MALFORMED }
+    enum class Reason { NOT_UPI, NO_PAYEE, INVALID_VPA, INVALID_AMOUNT, UNSUPPORTED_CURRENCY, MALFORMED, CARD_QR }
 }
 
 object UpiQrParser {
@@ -22,6 +27,10 @@ object UpiQrParser {
 
     fun parse(raw: String): QrParseResult {
         val text = raw.trim()
+        if (text.startsWith("000201")) {
+            // EMVCo/BharatQR card payload, not a UPI URI. Never fabricate a VPA.
+            return QrParseResult.Error(QrParseResult.Reason.CARD_QR)
+        }
         if (!text.lowercase().startsWith("upi://pay")) {
             // A bare VPA typed/pasted by hand is also acceptable input.
             if (isValidVpa(text)) return QrParseResult.Ok(UpiQrPayment(vpa = text))
@@ -49,7 +58,9 @@ object UpiQrParser {
         if (amount != null && amount.paise <= 0) return QrParseResult.Error(QrParseResult.Reason.INVALID_AMOUNT)
         return QrParseResult.Ok(
             UpiQrPayment(vpa = vpa, payeeName = params["pn"]?.trim().orEmpty(),
-                amount = amount, note = params["tn"]?.trim().orEmpty(), currency = currency)
+                amount = amount, note = params["tn"]?.trim().orEmpty(), currency = currency,
+                transactionRef = params["tr"]?.trim().orEmpty(),
+                merchantCode = params["mc"]?.trim().orEmpty())
         )
     }
 }
