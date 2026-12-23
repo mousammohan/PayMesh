@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -374,7 +376,7 @@ private fun androidx.compose.foundation.layout.RowScope.PillNavItem(
 ) {
     Column(
         Modifier.weight(1f).clip(CircleShape)
-            .background(if (selected) Color(0xFFFFE3D3) else Color.Transparent)
+            .background(if (selected) Color(0xFF0A0A0A) else Color.Transparent)
             .clickable { onClick() }
             .semantics { contentDescription = label }
             .padding(vertical = 8.dp).heightIn(min = 48.dp),
@@ -382,9 +384,9 @@ private fun androidx.compose.foundation.layout.RowScope.PillNavItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp),
-            tint = if (selected) Color(0xFFC2410C) else MaterialTheme.colorScheme.onSurfaceVariant)
+            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(label, style = MaterialTheme.typography.labelMedium,
-            color = if (selected) Color(0xFFC2410C) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
@@ -508,7 +510,7 @@ private fun OnboardingScreen(onDone: () -> Unit) {
         Box(
             Modifier.fillMaxWidth().height(264.dp).clip(RoundedCornerShape(32.dp))
                 .background(Brush.verticalGradient(listOf(
-                    Color(0xFF0A0A0A), Color(0xFF7C2D12), Color(0xFFF97316)))),
+                    Color(0xFFB50909), Color(0xFFF0370A), Color(0xFFFF7A1A)))),
         ) {
             MeshLines(Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().padding(24.dp),
@@ -752,8 +754,8 @@ private fun HomeScreen(
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp))
                     .background(Brush.verticalGradient(listOf(
-                        Color(0xFF0A0A0A), Color(0xFF3D0E02),
-                        Color(0xFF9A3412), Color(0xFFF97316)))),
+                        Color(0xFFB50909), Color(0xFFE5220A), Color(0xFFF0370A),
+                        Color(0xFFFF5A0A), Color(0xFFFF7A1A)))),
             ) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -807,16 +809,16 @@ private fun HomeScreen(
                         }
                         Spacer(Modifier.width(10.dp))
                         Row {
-                            val tints = listOf(Color(0xFFFDBA74), Color(0xFFFCA5A5), Color(0xFFFDE68A))
+                            val tints = listOf(Color(0xFFFFB45C), Color(0xFFFF7A1A), Color(0xFFFFB45C))
                             payees.forEachIndexed { i, name ->
                                 Box(
                                     Modifier.offset(x = (-12 * i).dp).size(54.dp)
                                         .clip(CircleShape).background(tints[i % tints.size])
-                                        .border(2.dp, Color(0xFF7C2D12), CircleShape),
+                                        .border(2.dp, Color(0xFFB50909), CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(name.trim().firstOrNull()?.uppercase() ?: "?",
-                                        color = Color(0xFF431407),
+                                        color = Color(0xFF0A0A0A),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.SemiBold)
                                 }
@@ -861,12 +863,15 @@ private fun HomeScreen(
                                         style = MaterialTheme.typography.bodySmall)
                                 }
                             }
+                            val chartProgress by animateFloatAsState(
+                                targetValue = 1f, animationSpec = tween(700),
+                                label = "chart")
                             Canvas(Modifier.fillMaxWidth().height(84.dp)) {
                                 val max = monthTotals.maxOf { it.second }.coerceAtLeast(1L).toFloat()
                                 val stepX = size.width / (monthTotals.size - 1).coerceAtLeast(1)
                                 val path = Path()
                                 monthTotals.forEachIndexed { i, (_, v) ->
-                                    val x = stepX * i
+                                    val x = stepX * i * chartProgress
                                     val y = size.height - 10f -
                                         (v / max) * (size.height - 24f)
                                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -899,7 +904,7 @@ private fun HomeScreen(
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp)
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                    .background(Color(0xFFEA580C))
+                    .background(Color(0xFFFF5A0A))
                     .clickable(enabled = if (qrMode) scanEnabled else contactEnabled) {
                         if (qrMode) onScan() else onPayContact()
                     }
@@ -925,6 +930,36 @@ private fun HomeScreen(
             }
         }
 
+        // Black card visual: identity only, honestly not a bank card or wallet.
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                .background(Color(0xFF0A0A0A)).padding(22.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("PayMesh", color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(width = 44.dp, height = 8.dp).clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(
+                            Color(0xFFF0370A), Color(0xFFFFB45C)))))
+                }
+                Text("Offline guide · no wallet, no balance",
+                    color = Color.White.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.bodyMedium)
+                Text("Not a bank card. Your money stays in your bank; " +
+                    "PIN only in the bank session.",
+                    color = Color.White.copy(alpha = 0.55f),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        // Quick actions
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            QuickAction(Icons.Outlined.QrCodeScanner, "Scan", scanEnabled) { onScan() }
+            QuickAction(Icons.Outlined.Contacts, "Pay contact", contactEnabled) { onPayContact() }
+            QuickAction(Icons.Outlined.History, "History", true) { onQueue() }
+        }
+
         if (!settings.ussdTested && !settings.ivrTested && !settings.setupSkipped) {
             InfoCard("One setup check first",
                 "Test *99# and 123PAY once, so a payment never fails halfway on your SIM.",
@@ -937,14 +972,14 @@ private fun HomeScreen(
         if (pending.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF431407)).clickable { onQueue() }
+                    .background(Color(0xFF0A0A0A)).clickable { onQueue() }
                     .semantics { contentDescription = "${pending.size} payments waiting, open queue" }
                     .padding(18.dp).heightIn(min = 64.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(Icons.Outlined.Schedule, contentDescription = null,
-                    tint = Color(0xFFFDBA74), modifier = Modifier.size(22.dp))
+                    tint = Color(0xFFFFB45C), modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${pending.size} waiting on your bank",
                         style = MaterialTheme.typography.titleMedium, color = Color.White)
@@ -953,7 +988,7 @@ private fun HomeScreen(
                         color = Color.White.copy(alpha = 0.7f))
                 }
                 Icon(Icons.Outlined.ArrowOutward, contentDescription = null,
-                    tint = Color(0xFFFDBA74), modifier = Modifier.size(19.dp))
+                    tint = Color(0xFFFFB45C), modifier = Modifier.size(19.dp))
             }
         }
 
@@ -1001,14 +1036,35 @@ private fun HomeScreen(
 }
 
 @Composable
+private fun QuickAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            Modifier.size(62.dp).clip(CircleShape)
+                .background(if (enabled) Color(0xFF0A0A0A)
+                    else MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(enabled = enabled) { onClick() }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null,
+                tint = if (enabled) Color.White
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(27.dp))
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
 private fun CategoryTile(
     modifier: Modifier, icon: ImageVector, label: String,
     value: String, caption: String, onClick: () -> Unit,
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(24.dp))
+        modifier.clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
             .clickable { onClick() }
             .semantics { contentDescription = "$label, $value, $caption" }
             .padding(18.dp).heightIn(min = 118.dp),
@@ -1019,7 +1075,7 @@ private fun CategoryTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(icon, contentDescription = null,
-                tint = Color(0xFFEA580C), modifier = Modifier.size(19.dp))
+                tint = Color(0xFFFF5A0A), modifier = Modifier.size(19.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium,
@@ -1035,9 +1091,9 @@ private fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
     val name = intent.payeeName.ifBlank { intent.payee }
     val confirmedRow = intent.status == PaymentStatus.CONFIRMED
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
             .clickable { onClick() }
             .semantics { contentDescription = "$name, ${intent.amount.display()}, ${statusLabel(intent.status)}" }
             .padding(horizontal = 16.dp, vertical = 14.dp).heightIn(min = 68.dp),
@@ -1045,7 +1101,7 @@ private fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(46.dp).clip(CircleShape)
-            .background(if (confirmedRow) Color(0xFF14532D) else Color(0xFF7C2D12)),
+            .background(if (confirmedRow) Color(0xFF14532D) else Color(0xFFB50909)),
             contentAlignment = Alignment.Center) {
             Text(name.trim().firstOrNull()?.uppercase() ?: "?",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,

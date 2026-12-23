@@ -98,9 +98,8 @@ class PayMeshRepository(private val context: Context) {
         val all = currentIntents()
         var changed = false
         val next = all.map { intent ->
-            if (intent.isPending &&
-                now - intent.updatedAtMillis > Rails.CONFIRMATION_WINDOW_MILLIS + Rails.CONFIRMATION_GRACE_MILLIS
-            ) {
+            if (intent.isStalePending(now, Rails.CONFIRMATION_WINDOW_MILLIS,
+                    Rails.CONFIRMATION_GRACE_MILLIS)) {
                 changed = true
                 intent.withStatus(PaymentStatus.NEEDS_REVIEW,
                     "No bank confirmation arrived. Check your bank before paying again.")

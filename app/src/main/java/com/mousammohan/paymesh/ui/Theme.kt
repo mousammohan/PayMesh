@@ -35,7 +35,7 @@ object PayMeshInk {
 }
 
 private fun accentColour(accent: Accent, dark: Boolean): Color = when (accent) {
-    Accent.TEAL -> if (dark) Color(0xFFFB923C) else Color(0xFFC2410C)
+    Accent.TEAL -> if (dark) Color(0xFFFF7A1A) else Color(0xFFF0370A)
     Accent.BLUE -> if (dark) Color(0xFFA9C3E8) else Color(0xFF24466E)
     Accent.VIOLET -> if (dark) Color(0xFFC9BCE0) else Color(0xFF4B3A63)
     Accent.AMBER -> if (dark) Color(0xFFD9BC85) else Color(0xFF7A5A24)
@@ -110,9 +110,9 @@ fun PayMeshTheme(settings: AppSettings, content: @Composable () -> Unit) {
         shapes = Shapes(
             extraSmall = RoundedCornerShape(8.dp),
             small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(16.dp),
-            large = RoundedCornerShape(24.dp),
-            extraLarge = RoundedCornerShape(32.dp),
+            medium = RoundedCornerShape(26.dp),
+            large = RoundedCornerShape(32.dp),
+            extraLarge = RoundedCornerShape(36.dp),
         ),
         content = content,
     )

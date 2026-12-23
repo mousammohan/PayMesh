@@ -53,7 +53,13 @@ is needed to pay.
   amount-exact matching, balance-figure skipping, RRN replay protection,
   paste-the-SMS fallback, manual "I paid" always labelled unverified
 - Recent payments, searchable grouped history, payment detail with copy/delete
-- Encrypted local history (Android Keystore AES-GCM), backup exclusion
+- Encrypted local history (Android Keystore AES-GCM), backup exclusion,
+  versioned storage schema, sensitive-marked clipboard copies cleared after
+  the flow. See [SECURITY.md](SECURITY.md)
+- Black + red-orange premium UI: gradient hero with bank-confirmed total,
+  segmented *99# QR / 123PAY Phone switch, monthly confirmed chart from local
+  history, categories grid, floating pill navigation. The black card visual
+  is identity only — PayMesh has no wallet, balance, deposit or cards
 - Light/dark themes, accent colours, dynamic colour, 48dp touch targets,
   screen-reader labels on key actions
 

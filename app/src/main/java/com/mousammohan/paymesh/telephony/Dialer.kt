@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.PersistableBundle
 import com.mousammohan.paymesh.domain.Rails
 
 /** Opens the system dialler / messaging app. The user always confirms there. */
@@ -40,9 +42,17 @@ object Dialer {
         return runCatching { context.startActivity(intent); true }.getOrDefault(false)
     }
 
+    /** Copies a payee ID marked sensitive (hidden from clipboard previews on
+     *  Android 13+). Callers clear it when the flow ends. */
     fun copyText(context: Context, label: String, text: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        val clip = ClipData.newPlainText(label, text)
+        if (Build.VERSION.SDK_INT >= 33) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+        }
+        clipboard.setPrimaryClip(clip)
     }
 
     /** Wipes a copied payee ID once the flow ends. */

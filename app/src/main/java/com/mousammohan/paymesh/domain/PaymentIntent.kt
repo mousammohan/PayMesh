@@ -31,6 +31,10 @@ data class PaymentIntent(
     val manuallyConfirmed: Boolean = false,
 ) {
     val isPending: Boolean get() = status in PENDING
+    /** Pending past the confirmation window+grace: after a restart this must
+     *  become NEEDS_REVIEW, never success. */
+    fun isStalePending(nowMillis: Long, windowMillis: Long, graceMillis: Long): Boolean =
+        isPending && nowMillis - updatedAtMillis > windowMillis + graceMillis
     val isTerminal: Boolean get() = status in TERMINAL
     fun withStatus(s: PaymentStatus, reason: String? = failureReason): PaymentIntent =
         copy(status = s, failureReason = reason, updatedAtMillis = System.currentTimeMillis())

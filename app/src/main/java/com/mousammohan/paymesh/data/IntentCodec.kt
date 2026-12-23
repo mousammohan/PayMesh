@@ -10,14 +10,25 @@ import org.json.JSONObject
 
 /** Plain JSON codec for local storage. Never stores a PIN or raw SMS body. */
 object IntentCodec {
+    /** Storage schema. Bump only with a decode path for older versions. */
+    const val SCHEMA_VERSION = 1
+
     fun encodeAll(intents: List<PaymentIntent>): String {
         val arr = JSONArray()
         intents.forEach { arr.put(encode(it)) }
-        return arr.toString()
+        return JSONObject().apply {
+            put("schema", SCHEMA_VERSION); put("intents", arr)
+        }.toString()
     }
     fun decodeAll(text: String): List<PaymentIntent> {
         if (text.isBlank()) return emptyList()
-        val arr = JSONArray(text)
+        // Current: {"schema":1,"intents":[...]}. Legacy: bare [...] array.
+        val arr = if (text.trimStart().startsWith("{")) {
+            runCatching { JSONObject(text).optJSONArray("intents") }.getOrNull()
+                ?: return emptyList()
+        } else {
+            runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+        }
         return (0 until arr.length()).mapNotNull { i ->
             runCatching { decode(arr.getJSONObject(i)) }.getOrNull()
         }
@@ -49,6 +60,7 @@ object IntentCodec {
         enumValues<T>().firstOrNull { it.name == name } ?: fallback
 
     fun encodeSettings(s: AppSettings): String = JSONObject().apply {
+        put("schema", SCHEMA_VERSION)
         put("onboarding", s.onboardingDone); put("disclaimer", s.disclaimerAccepted)
         put("bank", s.bankName); put("sim1", s.primarySimSlot); put("sim2", s.secondarySimSlot)
         put("dualSim", s.dualSimEnabled); put("ussdTested", s.ussdTested); put("ivrTested", s.ivrTested)
