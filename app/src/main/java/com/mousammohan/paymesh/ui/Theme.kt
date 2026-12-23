@@ -35,7 +35,7 @@ object PayMeshInk {
 }
 
 private fun accentColour(accent: Accent, dark: Boolean): Color = when (accent) {
-    Accent.TEAL -> if (dark) Color(0xFF8FD8C7) else Color(0xFF0E5A4C)
+    Accent.TEAL -> if (dark) Color(0xFFFB923C) else Color(0xFFC2410C)
     Accent.BLUE -> if (dark) Color(0xFFA9C3E8) else Color(0xFF24466E)
     Accent.VIOLET -> if (dark) Color(0xFFC9BCE0) else Color(0xFF4B3A63)
     Accent.AMBER -> if (dark) Color(0xFFD9BC85) else Color(0xFF7A5A24)
@@ -60,7 +60,7 @@ fun PayMeshTheme(settings: AppSettings, content: @Composable () -> Unit) {
             secondary = PayMeshInk.champagne, onSecondary = Color(0xFF0B0F14),
             secondaryContainer = Color(0xFF2A2417), onSecondaryContainer = Color(0xFFE8D9B8),
             tertiaryContainer = Color(0xFF33270F), onTertiaryContainer = Color(0xFFF0DDB2),
-            background = Color(0xFF070A0E), onBackground = Color(0xFFF2F0E9),
+            background = Color(0xFF0A0A0A), onBackground = Color(0xFFF2F0E9),
             surface = Color(0xFF0E141B), onSurface = Color(0xFFF2F0E9),
             surfaceVariant = Color(0xFF161F28), onSurfaceVariant = Color(0xFFA7B3BF),
             surfaceContainerLowest = Color(0xFF070A0E), surfaceContainerLow = Color(0xFF0E141B),
@@ -77,7 +77,7 @@ fun PayMeshTheme(settings: AppSettings, content: @Composable () -> Unit) {
             secondary = PayMeshInk.champagneDark, onSecondary = Color.White,
             secondaryContainer = Color(0xFFF0E6D2), onSecondaryContainer = Color(0xFF4A3A1C),
             tertiaryContainer = Color(0xFFF5EAD2), onTertiaryContainer = Color(0xFF4A3510),
-            background = Color(0xFFF7F7F5), onBackground = Color(0xFF0E141B),
+            background = Color(0xFFE8E8E6), onBackground = Color(0xFF0E141B),
             surface = Color.White, onSurface = Color(0xFF0E141B),
             surfaceVariant = Color(0xFFEEF0F2), onSurfaceVariant = Color(0xFF5A6672),
             surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFBFBF9),

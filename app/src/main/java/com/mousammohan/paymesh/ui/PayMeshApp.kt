@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Lock
@@ -91,7 +93,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -233,33 +238,32 @@ fun PayMeshApp(openIntentId: String? = null) {
             },
             bottomBar = {
                 if (showNav) {
-                    Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.background,
-                        tonalElevation = 0.dp) {
-                        NavItem(Icons.Outlined.Home, "Home", current == Screen.HOME) { screen = Screen.HOME }
-                        NavItem(Icons.Outlined.ListAlt, "Queue", current == Screen.QUEUE) { screen = Screen.QUEUE }
-                        NavigationBarItem(
-                            selected = false, onClick = { screen = Screen.SCAN },
-                            icon = {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PillNavItem(Icons.Outlined.Home, "Home", current == Screen.HOME) { screen = Screen.HOME }
+                            PillNavItem(Icons.Outlined.ListAlt, "Queue", current == Screen.QUEUE) { screen = Screen.QUEUE }
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 Box(
-                                    Modifier.size(44.dp).clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.inverseSurface)
-                                        .border(1.dp, PayMeshInk.champagne, CircleShape)
+                                    Modifier.size(56.dp).clip(CircleShape)
+                                        .background(Color(0xFF0A0A0A))
+                                        .clickable { screen = Screen.SCAN }
                                         .semantics { contentDescription = "Scan QR code" },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(Icons.Outlined.QrCodeScanner, contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.size(25.dp))
+                                        tint = Color.White, modifier = Modifier.size(27.dp))
                                 }
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent),
-                            label = { Text("Scan", fontWeight = FontWeight.SemiBold) },
-                        )
-                        NavItem(Icons.Outlined.History, "History", current == Screen.HISTORY) { screen = Screen.HISTORY }
-                        NavItem(Icons.Outlined.Settings, "Settings", current == Screen.SETTINGS) { screen = Screen.SETTINGS }
-                    }
+                            }
+                            PillNavItem(Icons.Outlined.History, "History", current == Screen.HISTORY) { screen = Screen.HISTORY }
+                            PillNavItem(Icons.Outlined.Settings, "Settings", current == Screen.SETTINGS) { screen = Screen.SETTINGS }
+                        }
                     }
                 }
             },
@@ -365,21 +369,24 @@ private fun titleFor(screen: Screen): String = when (screen) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.NavItem(
+private fun androidx.compose.foundation.layout.RowScope.PillNavItem(
     icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit,
 ) {
-    NavigationBarItem(
-        selected = selected, onClick = onClick,
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onBackground,
-            selectedTextColor = MaterialTheme.colorScheme.onBackground,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            indicatorColor = Color.Transparent),
-        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
-        label = { Text(label, style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium) },
-    )
+    Column(
+        Modifier.weight(1f).clip(CircleShape)
+            .background(if (selected) Color(0xFFFFE3D3) else Color.Transparent)
+            .clickable { onClick() }
+            .semantics { contentDescription = label }
+            .padding(vertical = 8.dp).heightIn(min = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp),
+            tint = if (selected) Color(0xFFC2410C) else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium,
+            color = if (selected) Color(0xFFC2410C) else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+    }
 }
 
 @Composable
@@ -500,7 +507,8 @@ private fun OnboardingScreen(onDone: () -> Unit) {
         // Visual stage: ink panel, mesh lines, one large glyph. No card twin.
         Box(
             Modifier.fillMaxWidth().height(264.dp).clip(RoundedCornerShape(32.dp))
-                .background(PayMeshInk.ink),
+                .background(Brush.verticalGradient(listOf(
+                    Color(0xFF0A0A0A), Color(0xFF7C2D12), Color(0xFFF97316)))),
         ) {
             MeshLines(Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().padding(24.dp),
@@ -516,7 +524,7 @@ private fun OnboardingScreen(onDone: () -> Unit) {
                     Box(Modifier.size(96.dp).clip(RoundedCornerShape(24.dp))
                         .border(1.dp, PayMeshInk.hairlineOnInk, RoundedCornerShape(24.dp)),
                         contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = PayMeshInk.champagne,
+                        Icon(icon, contentDescription = null, tint = Color.White,
                             modifier = Modifier.size(46.dp))
                     }
                     Spacer(Modifier.weight(1f))
@@ -709,50 +717,211 @@ private fun HomeScreen(
 ) {
     val pending = intents.filter { it.isPending }
     val recent = intents.filter { it.isTerminal }.take(5)
-    val confirmedTotal = intents.filter { it.status == PaymentStatus.CONFIRMED && !it.manuallyConfirmed }
-        .sumOf { it.amount.paise }
+    val confirmed = intents.filter { it.status == PaymentStatus.CONFIRMED && !it.manuallyConfirmed }
+    val confirmedTotal = confirmed.sumOf { it.amount.paise }
     val scanEnabled = settings.ussdTested || settings.setupSkipped
     val contactEnabled = settings.ivrTested || settings.setupSkipped
-    ScreenColumn {
-        // Ink hero in both themes. Amount left-aligned, mesh lines, quiet route status.
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-                .background(PayMeshInk.ink),
-        ) {
-            MeshLines(Modifier.matchParentSize())
-            Column(Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PayMesh", color = PayMeshInk.ivory,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold)
+    var qrMode by remember { mutableStateOf(true) }
+    // Real chart data: bank-confirmed total per month, last six months.
+    val monthTotals = remember(intents) {
+        val cal = Calendar.getInstance()
+        (5 downTo 0).map { back ->
+            val c = cal.clone() as Calendar
+            c.add(Calendar.MONTH, -back)
+            val y = c.get(Calendar.YEAR); val m = c.get(Calendar.MONTH)
+            val total = confirmed.filter {
+                val d = Calendar.getInstance().apply { timeInMillis = it.createdAtMillis }
+                d.get(Calendar.YEAR) == y && d.get(Calendar.MONTH) == m
+            }.sumOf { it.amount.paise }
+            SimpleDateFormat("MMM", Locale.ENGLISH).format(c.time) to total
+        }
+    }
+    val payees = intents.map { it.payeeName.ifBlank { it.payee } }
+        .filter { it.isNotBlank() }.distinct().take(3)
+    val qrCount = intents.count { it.channel == HandoffChannel.USSD_99 }
+    val phoneCount = intents.count { it.channel == HandoffChannel.IVR_123PAY }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        // Hero: black into ember, segmented route switch, giant centred amount,
+        // avatar row, real monthly chart with black tooltip. Orange undercard below.
+        Column {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp))
+                    .background(Brush.verticalGradient(listOf(
+                        Color(0xFF0A0A0A), Color(0xFF3D0E02),
+                        Color(0xFF9A3412), Color(0xFFF97316)))),
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f)).padding(5.dp),
+                    ) {
+                        listOf(true to "*99#  QR", false to "123PAY  Phone").forEach { (mode, label) ->
+                            Box(
+                                Modifier.weight(1f).clip(CircleShape)
+                                    .background(if (qrMode == mode) Color.White.copy(alpha = 0.22f)
+                                        else Color.Transparent)
+                                    .clickable { qrMode = mode }
+                                    .semantics { contentDescription = label }
+                                    .padding(vertical = 11.dp).heightIn(min = 48.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(label, color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (qrMode == mode) FontWeight.SemiBold
+                                        else FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Bank-confirmed so far", color = Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.bodySmall)
+                        Text(Money(confirmedTotal).display(), color = Color.White,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = MaterialTheme.typography.displaySmall.fontSize * 1.25f),
+                            fontWeight = FontWeight.Medium, maxLines = 1)
                         Text(
                             settings.bankName.ifBlank { "Bank not set yet" } +
-                                if (settings.primarySimSlot >= 0) "  ·  SIM ${settings.primarySimSlot + 1}" else "",
-                            color = PayMeshInk.mutedOnInk,
+                                if (settings.primarySimSlot >= 0)
+                                    "  ·  SIM ${settings.primarySimSlot + 1}" else "",
+                            color = Color.White.copy(alpha = 0.75f),
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(Icons.Outlined.AccountBalance, contentDescription = "Bank and SIM status",
-                        tint = PayMeshInk.champagne, modifier = Modifier.size(22.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(54.dp).clip(CircleShape).background(Color.White)
+                                .clickable(enabled = contactEnabled) { onPayContact() }
+                                .semantics { contentDescription = "Pay a phone number" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null,
+                                tint = Color(0xFF0A0A0A), modifier = Modifier.size(27.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Row {
+                            val tints = listOf(Color(0xFFFDBA74), Color(0xFFFCA5A5), Color(0xFFFDE68A))
+                            payees.forEachIndexed { i, name ->
+                                Box(
+                                    Modifier.offset(x = (-12 * i).dp).size(54.dp)
+                                        .clip(CircleShape).background(tints[i % tints.size])
+                                        .border(2.dp, Color(0xFF7C2D12), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(name.trim().firstOrNull()?.uppercase() ?: "?",
+                                        color = Color(0xFF431407),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            if (payees.isEmpty()) {
+                                Box(Modifier.size(54.dp).clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center) {
+                                    Text("You", color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier.size(54.dp).clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.18f))
+                                .clickable(enabled = scanEnabled) { onScan() }
+                                .semantics { contentDescription = "Scan a UPI QR code" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null,
+                                tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    // Chart with black tooltip on the latest month.
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End) {
+                                Column(
+                                    Modifier.clip(RoundedCornerShape(16.dp))
+                                        .background(Color(0xFF0A0A0A))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                ) {
+                                    Text(Money(monthTotals.last().second).display(),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold)
+                                    Text("confirmed in ${monthTotals.last().first}",
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+                                val max = monthTotals.maxOf { it.second }.coerceAtLeast(1L).toFloat()
+                                val stepX = size.width / (monthTotals.size - 1).coerceAtLeast(1)
+                                val path = Path()
+                                monthTotals.forEachIndexed { i, (_, v) ->
+                                    val x = stepX * i
+                                    val y = size.height - 10f -
+                                        (v / max) * (size.height - 24f)
+                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, Color.White, style = Stroke(width = 3f,
+                                    cap = StrokeCap.Round))
+                                val lastY = size.height - 10f -
+                                    (monthTotals.last().second / max) * (size.height - 24f)
+                                drawCircle(Color.White, 7f, Offset(size.width, lastY))
+                                drawCircle(Color(0xFF0A0A0A), 3.5f, Offset(size.width, lastY))
+                            }
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                monthTotals.forEach { (label, _) ->
+                                    Text(label, color = Color.White.copy(alpha = 0.8f),
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RoutePill(if (settings.ussdTested) "*99# ready" else "*99# untested",
+                            settings.ussdTested)
+                        RoutePill(if (settings.ivrTested) "123PAY ready" else "123PAY untested",
+                            settings.ivrTested)
+                    }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Bank-confirmed so far", color = PayMeshInk.mutedOnInk,
-                        style = MaterialTheme.typography.labelMedium)
-                    Text(Money(confirmedTotal).display(), color = PayMeshInk.ivory,
-                        style = MaterialTheme.typography.displaySmall)
-                    Text("Only payments your bank SMS confirmed. PayMesh holds no money.",
-                        color = PayMeshInk.mutedOnInk,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RoutePill(if (settings.ussdTested) "*99# ready" else "*99# untested",
-                        settings.ussdTested)
-                    RoutePill(if (settings.ivrTested) "123PAY ready" else "123PAY untested",
-                        settings.ivrTested)
-                }
+            }
+            // Orange undercard: the one primary action, peeking under the hero.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                    .background(Color(0xFFEA580C))
+                    .clickable(enabled = if (qrMode) scanEnabled else contactEnabled) {
+                        if (qrMode) onScan() else onPayContact()
+                    }
+                    .semantics { contentDescription =
+                        if (qrMode) "Scan and pay" else "Pay a phone number" }
+                    .padding(horizontal = 22.dp, vertical = 20.dp).heightIn(min = 64.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(if (qrMode) Icons.Outlined.QrCodeScanner else Icons.Outlined.Dialpad,
+                    contentDescription = null, tint = Color.White,
+                    modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    when {
+                        qrMode && scanEnabled -> "Scan and pay"
+                        qrMode -> "Scan unlocks after *99# test"
+                        contactEnabled -> "Pay a phone number"
+                        else -> "Phone pay unlocks after 123PAY test"
+                    },
+                    color = Color.White, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -765,103 +934,52 @@ private fun HomeScreen(
             }
         }
 
-        // Primary action: surface panel, QR frame right, arrow. The one bold move.
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
-                .clickable(enabled = scanEnabled) { onScan() }
-                .semantics { contentDescription = "Scan a UPI QR code and pay with *99#" }
-                .padding(24.dp).heightIn(min = 120.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Scan and pay", style = MaterialTheme.typography.titleLarge)
-                Text("Shop QR, then your bank *99# menu. No data needed.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
-                if (!scanEnabled) Text("Unlocks after the *99# route test.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
-            }
-            Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                // QR corner frame
-                val corner = MaterialTheme.colorScheme.onBackground
-                Box(Modifier.size(76.dp).border(1.dp,
-                    MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)))
-                Box(Modifier.align(Alignment.TopStart).offset(10.dp, 10.dp)
-                    .size(16.dp).border(2.dp, corner, RoundedCornerShape(topStart = 6.dp)))
-                Box(Modifier.align(Alignment.BottomEnd).offset((-10).dp, (-10).dp)
-                    .size(16.dp).border(2.dp, corner, RoundedCornerShape(bottomEnd = 6.dp)))
-                Icon(Icons.Outlined.QrCode2, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(34.dp))
-            }
-        }
-
-        // Secondary action: plain row between hairlines, not a twin card.
-        Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(enabled = contactEnabled) { onPayContact() }
-                    .semantics { contentDescription = "Pay a phone number with a 123PAY call" }
-                    .padding(vertical = 16.dp).heightIn(min = 64.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Icon(Icons.Outlined.Dialpad, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Pay a phone number", style = MaterialTheme.typography.titleMedium)
-                    Text(if (contactEnabled) "123PAY voice call, whole rupees up to ₹4,999"
-                        else "Unlocks after the 123PAY route test",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.Outlined.ArrowOutward, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp))
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        }
-
         if (pending.isNotEmpty()) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.tertiaryContainer)
-                    .clickable { onQueue() }
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF431407)).clickable { onQueue() }
                     .semantics { contentDescription = "${pending.size} payments waiting, open queue" }
-                    .padding(16.dp).heightIn(min = 64.dp),
+                    .padding(18.dp).heightIn(min = 64.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(Icons.Outlined.Schedule, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(22.dp))
+                    tint = Color(0xFFFDBA74), modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${pending.size} waiting on your bank",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text("Check the queue before paying again.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        color = Color.White.copy(alpha = 0.7f))
                 }
                 Icon(Icons.Outlined.ArrowOutward, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(19.dp))
+                    tint = Color(0xFFFDBA74), modifier = Modifier.size(19.dp))
             }
         }
 
+        // Categories grid: real counts, each tile goes somewhere useful.
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Recent", Modifier.weight(1f),
+            Text("Your payments", Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge)
-            if (recent.isNotEmpty()) Text("On this phone only",
-                style = MaterialTheme.typography.bodySmall,
+            Text("On this phone only", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CategoryTile(Modifier.weight(1f), Icons.Outlined.QrCode2, "QR payments",
+                    "$qrCount", "via *99#") { if (scanEnabled) onScan() }
+                CategoryTile(Modifier.weight(1f), Icons.Outlined.Dialpad, "Phone payments",
+                    "$phoneCount", "via 123PAY") { if (contactEnabled) onPayContact() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CategoryTile(Modifier.weight(1f), Icons.Outlined.CheckCircle, "Confirmed",
+                    "${confirmed.size}", Money(confirmedTotal).display()) { onQueue() }
+                CategoryTile(Modifier.weight(1f), Icons.Outlined.Schedule, "Waiting",
+                    "${pending.size}", "check before retry") { onQueue() }
+            }
+        }
+
+        Text("Recent", style = MaterialTheme.typography.titleLarge)
         if (recent.isEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.padding(vertical = 8.dp)) {
@@ -872,13 +990,8 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            Column {
-                recent.forEachIndexed { index, intent ->
-                    PaymentRow(intent) { onDetail(intent.id) }
-                    if (index < recent.lastIndex) HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.padding(start = 62.dp))
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                recent.forEach { intent -> PaymentRow(intent) { onDetail(intent.id) } }
             }
         }
         Text("PIN only inside your bank menu or call. Receiving money never needs a scan or PIN.",
@@ -888,21 +1001,55 @@ private fun HomeScreen(
 }
 
 @Composable
+private fun CategoryTile(
+    modifier: Modifier, icon: ImageVector, label: String,
+    value: String, caption: String, onClick: () -> Unit,
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .clickable { onClick() }
+            .semantics { contentDescription = "$label, $value, $caption" }
+            .padding(18.dp).heightIn(min = 118.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(icon, contentDescription = null,
+                tint = Color(0xFFEA580C), modifier = Modifier.size(19.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(caption, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
     val name = intent.payeeName.ifBlank { intent.payee }
+    val confirmedRow = intent.status == PaymentStatus.CONFIRMED
     Row(
-        Modifier.fillMaxWidth().clickable { onClick() }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
+            .clickable { onClick() }
             .semantics { contentDescription = "$name, ${intent.amount.display()}, ${statusLabel(intent.status)}" }
-            .padding(vertical = 14.dp).heightIn(min = 56.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp).heightIn(min = 68.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(46.dp).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(if (confirmedRow) Color(0xFF14532D) else Color(0xFF7C2D12)),
             contentAlignment = Alignment.Center) {
             Text(name.trim().firstOrNull()?.uppercase() ?: "?",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = Color.White)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium,
@@ -925,7 +1072,9 @@ private fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
             }
         }
         Text(intent.amount.display(), style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold)
+            fontWeight = FontWeight.Bold,
+            color = if (confirmedRow) Color(0xFF15803D)
+                else MaterialTheme.colorScheme.onSurface)
     }
 }
 
