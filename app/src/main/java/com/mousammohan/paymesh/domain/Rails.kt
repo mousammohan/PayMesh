@@ -31,6 +31,7 @@ object Rails {
 
     /** Normalises an Indian mobile number to 10 digits, or null. */
     fun normaliseIndianMobile(raw: String): String? {
+        if (!raw.trim().matches(Regex("""[+]?[0-9 ()-]+"""))) return null
         var digits = raw.filter { it.isDigit() }
         if (digits.length == 12 && digits.startsWith("91")) digits = digits.drop(2)
         if (digits.length == 11 && digits.startsWith("0")) digits = digits.drop(1)
@@ -62,9 +63,18 @@ object Rails {
         }
     }
 
+    // Only a bank-supplied numeric path under Send Money can be extended.
+    // Never convert a VPA's numeric-looking local part to a mobile number.
+    fun mobileShortcut(prefix: String, mobile: String, amount: Money): String? {
+        if (!prefix.matches(Regex("""[*]99[*]1(?:[*][0-9]{1,2}){0,2}"""))) return null
+        if (!mobile.matches(Regex("[6-9][0-9]{9}")) || !amount.isWholeRupees ||
+            checkAmount(amount, HandoffChannel.USSD_99) !is AmountCheck.Ok) return null
+        return "$prefix*$mobile*${amount.rupees}#"
+    }
+
     fun ussdGuideSteps(payeeLabel: String, amount: Money): List<String> = listOf(
         "Dial *99# from your bank-registered SIM",
-        "Choose Send Money, then UPI ID",
+        if ('@' in payeeLabel) "Choose Send Money, then UPI ID" else "Choose Send Money, then Mobile number",
         "Enter $payeeLabel exactly as shown",
         "Enter ${amount.display()} and check the name the bank shows",
         "Enter your UPI PIN in the bank menu only",

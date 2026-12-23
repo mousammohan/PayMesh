@@ -5,6 +5,7 @@ import com.mousammohan.paymesh.domain.Money
 import com.mousammohan.paymesh.domain.PaymentIntent
 import com.mousammohan.paymesh.domain.PaymentSource
 import com.mousammohan.paymesh.domain.PaymentStatus
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,17 +23,36 @@ object IntentCodec {
     }
     fun decodeAll(text: String): List<PaymentIntent> {
         if (text.isBlank()) return emptyList()
-        // Current: {"schema":1,"intents":[...]}. Legacy: bare [...] array.
-        val arr = if (text.trimStart().startsWith("{")) {
-            runCatching { JSONObject(text).optJSONArray("intents") }.getOrNull()
-                ?: return emptyList()
-        } else {
-            runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
-        }
-        return (0 until arr.length()).mapNotNull { i ->
-            runCatching { decode(arr.getJSONObject(i)) }.getOrNull()
+        return guarded {
+            val arr = if (text.trimStart().startsWith("[")) JSONArray(text)
+                else checkedObject(text).getJSONArray("intents")
+            val rows = (0 until arr.length()).map { i ->
+                val item = arr.getJSONObject(i)
+                for (key in listOf("id", "ref", "payee", "channel", "source", "status")) {
+                    require(item.get(key) is String && item.getString(key).isNotBlank())
+                }
+                for (field in listOf("paise","created","updated")) {
+                    require(item.get(field) is Int || item.get(field) is Long)
+                }
+                require(item.getLong("paise") > 0)
+                require(item.getLong("created") >= 0 && item.getLong("updated") >= 0)
+                decode(item)
+            }
+            require(rows.distinctBy { it.id }.size == rows.size)
+            rows
         }
     }
+
+    private inline fun <T> guarded(block: () -> T): T = try {
+        block()
+    } catch (e: IOException) { throw e }
+    catch (_: Exception) { throw IOException("Malformed local record") }
+
+    private fun checkedObject(text: String): JSONObject = JSONObject(text).also {
+        if (it.has("schema") && it.get("schema").toString() != SCHEMA_VERSION.toString())
+            throw IOException("Unsupported local data version")
+    }
+
     private fun encode(i: PaymentIntent): JSONObject = JSONObject().apply {
         put("id", i.id); put("ref", i.reference); put("payee", i.payee)
         put("payeeName", i.payeeName); put("paise", i.amount.paise); put("note", i.note)
@@ -42,6 +62,8 @@ object IntentCodec {
         put("bankRef", i.bankReference ?: JSONObject.NULL)
         put("excerpt", i.confirmationExcerpt ?: JSONObject.NULL)
         put("manual", i.manuallyConfirmed)
+        put("receivedSmsMatch", i.receivedSmsMatch)
+        put("qrRef", i.qrReference); put("merchant", i.merchantCode)
     }
     private fun decode(o: JSONObject): PaymentIntent = PaymentIntent(
         id = o.getString("id"), reference = o.getString("ref"), payee = o.getString("payee"),
@@ -51,13 +73,15 @@ object IntentCodec {
         source = enumOr(o.optString("source"), PaymentSource.MANUAL),
         status = enumOr(o.optString("status"), PaymentStatus.UNVERIFIED),
         createdAtMillis = o.optLong("created"), updatedAtMillis = o.optLong("updated"),
-        failureReason = o.optString("failure").ifBlank { null },
-        bankReference = o.optString("bankRef").ifBlank { null },
-        confirmationExcerpt = o.optString("excerpt").ifBlank { null },
+        failureReason = o.optString("failure").takeUnless { o.isNull("failure") || it.isBlank() },
+        bankReference = o.optString("bankRef").takeUnless { o.isNull("bankRef") || it.isBlank() },
+        confirmationExcerpt = o.optString("excerpt").takeUnless { o.isNull("excerpt") || it.isBlank() },
+        qrReference = o.optString("qrRef"), merchantCode = o.optString("merchant"),
         manuallyConfirmed = o.optBoolean("manual"),
+        receivedSmsMatch = o.opt("receivedSmsMatch") == true,
     )
     private inline fun <reified T : Enum<T>> enumOr(name: String, fallback: T): T =
-        enumValues<T>().firstOrNull { it.name == name } ?: fallback
+        if (name.isEmpty()) fallback else enumValueOf<T>(name)
 
     fun encodeSettings(s: AppSettings): String = JSONObject().apply {
         put("schema", SCHEMA_VERSION)
@@ -68,13 +92,19 @@ object IntentCodec {
         put("theme", s.themeMode.name); put("accent", s.accent.name); put("dynamic", s.dynamicColour)
         put("overlay", s.overlayGuideEnabled); put("lowerVolume", s.lowerCallVolume)
         put("vibrate", s.vibrateOnResult); put("installOptIn", s.installCountOptIn)
-        put("launches", s.launchCount)
+        put("launches", s.launchCount); put("reduceMotion", s.reduceMotion)
     }.toString()
 
     fun decodeSettings(text: String): AppSettings {
         if (text.isBlank()) return AppSettings()
-        val o = runCatching { JSONObject(text) }.getOrNull() ?: return AppSettings()
-        return AppSettings(
+        return guarded {
+            val o = checkedObject(text)
+            val defaults = JSONObject(encodeSettings(AppSettings()))
+            for (key in defaults.keys()) {
+                if (o.has(key)) require(o.get(key).javaClass == defaults.get(key).javaClass)
+            }
+            AppSettings(
+            reduceMotion = o.optBoolean("reduceMotion"),
             onboardingDone = o.optBoolean("onboarding"), disclaimerAccepted = o.optBoolean("disclaimer"),
             bankName = o.optString("bank"), primarySimSlot = o.optInt("sim1", -1),
             secondarySimSlot = o.optInt("sim2", -1), dualSimEnabled = o.optBoolean("dualSim"),
@@ -83,11 +113,16 @@ object IntentCodec {
             ivrNumber = o.optString("ivrNumber", "08045163666").ifBlank { "08045163666" },
             ussdCode = o.optString("ussdCode", "*99#").ifBlank { "*99#" },
             smsGatewayNumber = o.optString("gateway"),
-            themeMode = enumOr(o.optString("theme"), ThemeMode.SYSTEM),
+            themeMode = if (!o.has("reduceMotion") && !o.optBoolean("onboarding") && o.optString("theme") == "SYSTEM")
+                ThemeMode.DARK else enumOr(o.optString("theme"), ThemeMode.DARK),
             accent = enumOr(o.optString("accent"), Accent.TEAL),
             dynamicColour = o.optBoolean("dynamic"), overlayGuideEnabled = o.optBoolean("overlay", true),
             lowerCallVolume = o.optBoolean("lowerVolume"), vibrateOnResult = o.optBoolean("vibrate", true),
             installCountOptIn = o.optBoolean("installOptIn"), launchCount = o.optInt("launches"),
-        )
+        ).also {
+                require(it.ussdCode in com.mousammohan.paymesh.domain.Rails.USSD_LANGUAGES.values)
+                require(it.ivrNumber in com.mousammohan.paymesh.domain.Rails.IVR_NUMBERS)
+            }
+        }
     }
 }

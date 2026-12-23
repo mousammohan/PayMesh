@@ -58,6 +58,6 @@ class RestartWaitingTest {
         assertTrue(IntentCodec.encodeAll(emptyList())
             .contains("\"schema\":${IntentCodec.SCHEMA_VERSION}"))
         assertEquals(0, IntentCodec.decodeAll("""{"schema":1,"intents":[]}""").size)
-        assertEquals(0, IntentCodec.decodeAll("not json").size)
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { IntentCodec.decodeAll("not json") }
     }
 }

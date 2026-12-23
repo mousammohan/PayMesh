@@ -5,7 +5,7 @@ import android.os.Build
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
-import java.util.concurrent.Executors
+
 
 enum class CallPhase { IDLE, RINGING, OFFHOOK }
 
@@ -14,19 +14,21 @@ enum class CallPhase { IDLE, RINGING, OFFHOOK }
  * as a payment confirmation; only the bank SMS decides the outcome.
  */
 class CallStateWatcher(context: Context, private val onPhase: (CallPhase) -> Unit) {
+    private val executor = context.mainExecutor
     private val telephony = context.getSystemService(TelephonyManager::class.java)
     private var callback: TelephonyCallback? = null
     @Suppress("DEPRECATION")
     private var listener: PhoneStateListener? = null
 
     fun start() {
+        if (listener != null || callback != null) return
         val tm = telephony ?: return
         if (Build.VERSION.SDK_INT >= 31) {
             val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
                 override fun onCallStateChanged(state: Int) = onPhase(map(state))
             }
             callback = cb
-            runCatching { tm.registerTelephonyCallback(Executors.newSingleThreadExecutor(), cb) }
+            runCatching { tm.registerTelephonyCallback(executor, cb) }
         } else {
             @Suppress("DEPRECATION")
             val l = object : PhoneStateListener() {

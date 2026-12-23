@@ -1,6 +1,16 @@
 package com.mousammohan.paymesh.ui
 
+import androidx.compose.animation.togetherWith
 import android.Manifest
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.catch
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -108,11 +118,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mousammohan.paymesh.BuildConfig
 import com.mousammohan.paymesh.contacts.ContactEntry
 import com.mousammohan.paymesh.contacts.ContactsRepository
 import com.mousammohan.paymesh.data.Accent
@@ -136,12 +148,14 @@ import com.mousammohan.paymesh.telephony.Dialer
 import com.mousammohan.paymesh.telephony.SimInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private enum class Screen {
+internal enum class Screen {
+    INSIGHTS, ALERTS, BANK, HELP,
     ONBOARDING, SETUP, TEST_ROUTES, HOME, SCAN, PAY_QR, PAY_CONTACT,
     QUEUE, HISTORY, SETTINGS, PRIVACY, DETAIL, WAITING,
 }
@@ -154,79 +168,175 @@ private val BANKS = listOf(
     "Punjab & Sind Bank", "Indian Overseas Bank", "Other",
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PayMeshApp(openIntentId: String? = null) {
+fun PayMeshApp(openIntentId: String?, shared: String?, consumeNotification: () -> Unit, dismissShare: () -> Unit) {
     val context = LocalContext.current
     val repo = remember { PayMeshRepository(context.applicationContext) }
-    val scope = rememberCoroutineScope()
-    val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
-    val intents by repo.intents.collectAsStateWithLifecycle(initialValue = emptyList())
-    var screen by remember { mutableStateOf<Screen?>(null) }
+    var initial by remember { mutableStateOf<AppSettings?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    var storageFailed by remember { mutableStateOf(false) }
+
+    // Read the store before starting either collector. A failed read must not
+    // launch a second failing coroutine or overwrite encrypted payment data.
+    LaunchedEffect(retry) {
+        storageFailed = false
+        try {
+            repo.reconcileStalePending()
+            val current = repo.currentSettings()
+            if (current.installCountOptIn) repo.updateSettings { it.copy(launchCount = it.launchCount + 1) }
+            initial = current
+        } catch (e: IOException) {
+            android.util.Log.e("PayMesh", "Local storage unavailable during startup")
+            storageFailed = true
+        }
+    }
+
+    val loaded = initial
+    if (loaded == null) {
+        PayMeshTheme(AppSettings()) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
+                    Text("PayMesh", style = MaterialTheme.typography.headlineMedium)
+                    if (storageFailed) {
+                        Text("Cannot open local payment data. Check free space and try again. " +
+                            "Do not clear app data or repeat a payment without checking your bank.")
+                        Button(onClick = { retry++ }) { Text("Try again") }
+                    }
+                }
+            }
+        }
+    } else {
+        PayMeshContent(repo, loaded, openIntentId, shared, consumeNotification, dismissShare)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIntentId: String?, shared: String?, consumeNotification: () -> Unit, dismissShare: () -> Unit) {
+    val context = LocalContext.current
+    val scope = storageScope()
+    var readError by remember { mutableStateOf(false) }
+    val settings by remember { repo.settings.catch { readError = true } }.collectAsStateWithLifecycle(initialValue = initial)
+    val intents by remember { repo.intents.catch { readError = true } }.collectAsStateWithLifecycle(initialValue = emptyList())
+    if (readError) {
+        Surface(Modifier.fillMaxSize()) { Text("Cannot read local data. Restart PayMesh. Your records have been preserved.", Modifier.padding(32.dp)) }
+        return
+    }
+    LaunchedEffect(intents) {
+        if (intents.none { it.isPending }) {
+            GuideOverlayService.stop(context)
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(15000)
+            try { repo.reconcileStalePending() } catch (_: IOException) { readError = true; break }
+        }
+    }
+    var screen by remember {
+        mutableStateOf(when {
+            openIntentId != null -> Screen.DETAIL
+            !initial.onboardingDone -> Screen.ONBOARDING
+            !initial.disclaimerAccepted && !initial.setupSkipped -> Screen.SETUP
+            else -> Screen.HOME
+        })
+    }
     var selectedId by remember { mutableStateOf<String?>(openIntentId) }
     var qrPayment by remember { mutableStateOf<UpiQrPayment?>(null) }
     var qrSource by remember { mutableStateOf(PaymentSource.QR_CAMERA) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        repo.reconcileStalePending()
-        val current = repo.currentSettings()
-        repo.updateSettings { it.copy(launchCount = it.launchCount + 1) }
-        screen = when {
-            openIntentId != null -> Screen.DETAIL
-            !current.onboardingDone -> Screen.ONBOARDING
-            !current.disclaimerAccepted && !current.setupSkipped -> Screen.SETUP
-            else -> Screen.HOME
-        }
+    var paste by remember { mutableStateOf<String?>(null) }
+    var starting by remember { mutableStateOf(false) }
+
+    var proposal by remember { mutableStateOf<Pair<PaymentIntent, String?>?>(null) }
+    fun startPayment(intent: PaymentIntent, shortcut: String? = null) {
+        if (!starting && proposal == null) proposal = intent to shortcut
     }
 
-    fun startPayment(intent: PaymentIntent) {
+    fun submit(offer: Pair<PaymentIntent, String?>) {
+        if (starting) return
+        starting = true
+        proposal = null
         scope.launch {
-            val queued = intent.queued()
-            // Record exists before anything is dialled.
-            repo.saveIntent(queued)
-            repo.openSmsWindow(queued.id)
-            val waiting = queued.withStatus(PaymentStatus.WAITING_CONFIRMATION)
-            repo.saveIntent(waiting)
-            selectedId = waiting.id
-            val steps = if (waiting.channel == HandoffChannel.USSD_99) {
-                Rails.ussdGuideSteps(waiting.payee, waiting.amount)
-            } else {
-                Rails.ivrGuideSteps(waiting.payee, waiting.amount)
+            try {
+                repo.reconcileStalePending()
+                val row = repo.begin(offer.first)
+                if (row == null) {
+                    message = "Check the payment details or resolve the existing payment in Queue."
+                    return@launch
+                }
+                val ussd = row.channel == HandoffChannel.USSD_99
+                val steps = if (ussd) Rails.ussdGuideSteps(row.payee, row.amount)
+                    else Rails.ivrGuideSteps(row.payee, row.amount)
+                if (settings.overlayGuideEnabled) {
+                    GuideOverlayService.start(context, "PayMesh · ${row.amount.display()}",
+                        steps.joinToString("\n") { "• $it" }, row.id, settings.lowerCallVolume)
+                }
+                val opened = if (ussd) Dialer.dialUssd(context, offer.second ?: settings.ussdCode)
+                    else Dialer.dialIvr(context, settings.ivrNumber)
+                repo.handoff(row.id, opened, BuildConfig.AUTO_SMS)
+                if (!opened) {
+                    GuideOverlayService.stop(context)
+                    message = "Dialler unavailable. Review the record before trying again."
+                }
+                selectedId = row.id
+                screen = Screen.WAITING
+            } catch (_: IOException) {
+                GuideOverlayService.stop(context)
+                message = "Could not save the payment state. Check your bank before trying again."
+            } finally {
+                starting = false
             }
-            if (settings.overlayGuideEnabled) {
-                GuideOverlayService.start(
-                    context,
-                    "PayMesh guide · ${waiting.amount.display()}",
-                    steps.joinToString("\n") { "• $it" } +
-                        "\nPIN only in the bank session. Wait for the bank SMS.",
-                    waiting.id, settings.lowerCallVolume,
-                )
-            }
-            val dialled = if (waiting.channel == HandoffChannel.USSD_99) {
-                Dialer.dialUssd(context, settings.ussdCode)
-            } else {
-                Dialer.dialIvr(context, settings.ivrNumber)
-            }
-            if (!dialled) message = "Could not open the dialler. Dial manually and keep this screen open."
-            screen = Screen.WAITING
         }
     }
 
+    LaunchedEffect(openIntentId) {
+        if (openIntentId != null) {
+            selectedId = openIntentId
+            screen = Screen.DETAIL
+            consumeNotification()
+        }
+    }
     PayMeshTheme(settings) {
         val current = screen
-        if (current == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("PayMesh") }
-            return@PayMeshTheme
+        proposal?.let { offer ->
+            PaymentReview(offer.first, settings, { proposal = null }, { submit(offer) })
         }
-        val showNav = current in listOf(Screen.HOME, Screen.QUEUE, Screen.HISTORY, Screen.SETTINGS)
+        if (starting) androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+            Surface(shape = RoundedCornerShape(28.dp)) {
+                Column(Modifier.padding(28.dp)) { CircularProgressIndicator(); Text("Opening bank service…") }
+            }
+        }
+        androidx.activity.compose.BackHandler(current !in listOf(Screen.HOME, Screen.ONBOARDING)) {
+            GuideOverlayService.stop(context)
+            screen = Screen.HOME
+        }
+        LaunchedEffect(shared) {
+            if (shared != null) {
+                GuideOverlayService.stop(context)
+                paste = null
+            }
+        }
+        (shared ?: paste)?.let { text ->
+            ReviewDialog(text, intents, repo, if (shared == null) selectedId else null,
+                close = { paste = null; dismissShare() },
+                matched = { id ->
+                    selectedId = id
+                    screen = Screen.DETAIL
+                    paste = null
+                    dismissShare()
+                })
+        }
+        val showNav = current in listOf(Screen.HOME, Screen.INSIGHTS, Screen.HISTORY, Screen.SETTINGS)
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            modifier = Modifier.ambient(),
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            containerColor = Color.Transparent,
             topBar = {
                 if (current !in listOf(Screen.ONBOARDING, Screen.SCAN, Screen.HOME)) {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background),
+                            containerColor = Color.Transparent),
                         title = { Text(titleFor(current), fontWeight = FontWeight.SemiBold) },
                         navigationIcon = {
                             if (!showNav) {
@@ -239,35 +349,7 @@ fun PayMeshApp(openIntentId: String? = null) {
                 }
             },
             bottomBar = {
-                if (showNav) {
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            PillNavItem(Icons.Outlined.Home, "Home", current == Screen.HOME) { screen = Screen.HOME }
-                            PillNavItem(Icons.Outlined.ListAlt, "Queue", current == Screen.QUEUE) { screen = Screen.QUEUE }
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Box(
-                                    Modifier.size(56.dp).clip(CircleShape)
-                                        .background(Color(0xFF0A0A0A))
-                                        .clickable { screen = Screen.SCAN }
-                                        .semantics { contentDescription = "Scan QR code" },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null,
-                                        tint = Color.White, modifier = Modifier.size(27.dp))
-                                }
-                            }
-                            PillNavItem(Icons.Outlined.History, "History", current == Screen.HISTORY) { screen = Screen.HISTORY }
-                            PillNavItem(Icons.Outlined.Settings, "Settings", current == Screen.SETTINGS) { screen = Screen.SETTINGS }
-                        }
-                    }
-                }
+                if (showNav) AmberNavigation(current) { screen = it }
             },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
@@ -283,18 +365,27 @@ fun PayMeshApp(openIntentId: String? = null) {
                             screen = Screen.HOME
                         })
                     Screen.TEST_ROUTES -> TestRoutesScreen(settings, repo) { screen = Screen.HOME }
-                    Screen.HOME -> HomeScreen(settings, intents,
-                        onScan = { screen = Screen.SCAN },
-                        onPayContact = { screen = Screen.PAY_CONTACT },
-                        onSetup = { screen = Screen.SETUP },
-                        onDetail = { selectedId = it; screen = Screen.DETAIL },
-                        onQueue = { screen = Screen.QUEUE })
+                    Screen.HOME -> Dashboard(settings, intents,
+                        navigate = { screen = it },
+                        open = { selectedId = it; screen = Screen.DETAIL },
+                        enterId = {
+                            qrPayment = UpiQrPayment(it)
+                            qrSource = PaymentSource.MANUAL
+                            screen = Screen.PAY_QR
+                        })
+                    Screen.INSIGHTS -> Insights(intents)
+                    Screen.HELP -> Help()
+                    Screen.BANK -> BankGuide(settings)
+                    Screen.ALERTS -> Updates(intents) {
+                        selectedId = it.id
+                        screen = if (it.isPending) Screen.WAITING else Screen.DETAIL
+                    }
                     Screen.SCAN -> ScannerScreen(
-                        onScanned = { raw ->
+                        onScanned = { raw, source ->
                             when (val result = UpiQrParser.parse(raw)) {
                                 is QrParseResult.Ok -> {
                                     qrPayment = result.payment
-                                    qrSource = PaymentSource.QR_CAMERA
+                                    qrSource = source
                                     screen = Screen.PAY_QR
                                 }
                                 is QrParseResult.Error ->
@@ -305,29 +396,31 @@ fun PayMeshApp(openIntentId: String? = null) {
                     )
                     Screen.PAY_QR -> qrPayment?.let { payment ->
                         PayQrScreen(payment, settings,
+                            onVoice = { screen = Screen.PAY_CONTACT },
                             onPay = { amount, note ->
                                 startPayment(PaymentIntent(
                                     payee = payment.vpa, payeeName = payment.payeeName,
                                     amount = amount, note = note,
                                     channel = HandoffChannel.USSD_99, source = qrSource,
+                                    qrReference = payment.transactionRef, merchantCode = payment.merchantCode,
                                 ))
                             },
                             onBack = { screen = Screen.HOME })
                     } ?: run { screen = Screen.HOME }
                     Screen.PAY_CONTACT -> PayContactScreen(settings,
-                        onPay = { mobile, name, amount, note ->
+                        onPay = { mobile, name, amount, note, channel, shortcut ->
                             startPayment(PaymentIntent(
                                 payee = mobile, payeeName = name, amount = amount, note = note,
-                                channel = HandoffChannel.IVR_123PAY, source = PaymentSource.CONTACT,
-                            ))
+                                channel = channel, source = PaymentSource.CONTACT,
+                            ), shortcut)
                         },
                         onBack = { screen = Screen.HOME })
-                    Screen.QUEUE -> QueueScreen(intents.filter { it.isPending },
+                    Screen.QUEUE -> QueueScreen(intents.filter { it.isPending || it.status == PaymentStatus.NEEDS_REVIEW },
                         onOpen = { selectedId = it; screen = Screen.WAITING },
                         onDetail = { selectedId = it; screen = Screen.DETAIL })
                     Screen.HISTORY -> HistoryScreen(intents,
                         onDetail = { selectedId = it; screen = Screen.DETAIL })
-                    Screen.SETTINGS -> SettingsScreen(settings, repo,
+                    Screen.SETTINGS -> SettingsScreen(settings = settings, repo = repo, onHelp = { screen = Screen.HELP },
                         onTutorial = { screen = Screen.ONBOARDING },
                         onPrivacy = { screen = Screen.PRIVACY },
                         onSetup = { screen = Screen.SETUP },
@@ -338,7 +431,7 @@ fun PayMeshApp(openIntentId: String? = null) {
                         DetailScreen(intent, repo, onDeleted = { screen = Screen.HISTORY })
                     } ?: Text("Record not found", Modifier.padding(20.dp))
                     Screen.WAITING -> intents.firstOrNull { it.id == selectedId }?.let { intent ->
-                        WaitingScreen(intent, settings, repo,
+                        WaitingScreen(intent, settings, repo, onPaste = { paste = it },
                             onDone = { screen = Screen.HOME },
                             onDetail = { screen = Screen.DETAIL })
                     } ?: Text("Payment not found", Modifier.padding(20.dp))
@@ -356,43 +449,26 @@ fun PayMeshApp(openIntentId: String? = null) {
 }
 
 private fun titleFor(screen: Screen): String = when (screen) {
+    Screen.INSIGHTS -> "Insights"
+    Screen.HELP -> "Help & support"
+    Screen.BANK -> "Bank services"
+    Screen.ALERTS -> "Notifications"
     Screen.HOME -> "PayMesh"
     Screen.SETUP -> "Set up PayMesh"
     Screen.TEST_ROUTES -> "Test payment routes"
     Screen.PAY_QR -> "Pay by QR"
     Screen.PAY_CONTACT -> "Pay a phone number"
     Screen.QUEUE -> "Offline queue"
-    Screen.HISTORY -> "History"
-    Screen.SETTINGS -> "Settings"
+    Screen.HISTORY -> "Activity"
+    Screen.SETTINGS -> "Profile"
     Screen.PRIVACY -> "Privacy"
     Screen.DETAIL -> "Payment detail"
-    Screen.WAITING -> "Waiting for bank"
+    Screen.WAITING -> "Payment status"
     else -> "PayMesh"
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.PillNavItem(
-    icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit,
-) {
-    Column(
-        Modifier.weight(1f).clip(CircleShape)
-            .background(if (selected) Color(0xFF0A0A0A) else Color.Transparent)
-            .clickable { onClick() }
-            .semantics { contentDescription = label }
-            .padding(vertical = 8.dp).heightIn(min = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp),
-            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label, style = MaterialTheme.typography.labelMedium,
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun ScreenColumn(content: @Composable () -> Unit) {
+internal fun ScreenColumn(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -400,7 +476,7 @@ private fun ScreenColumn(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun InfoCard(title: String, body: String, icon: ImageVector = Icons.Outlined.Info) {
+internal fun InfoCard(title: String, body: String, icon: ImageVector = Icons.Outlined.Info) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
@@ -423,157 +499,14 @@ private fun InfoCard(title: String, body: String, icon: ImageVector = Icons.Outl
     }
 }
 
-// Quiet status on the ink hero: hairline ring, small dot, no filled cartoon pill.
-@Composable
-private fun RoutePill(label: String, ready: Boolean) {
-    Row(
-        Modifier.clip(CircleShape)
-            .border(1.dp, PayMeshInk.hairlineOnInk, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .heightIn(min = 34.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(7.dp).clip(CircleShape)
-            .background(if (ready) Color(0xFF5FBF8F) else PayMeshInk.champagne))
-        Text(label, color = PayMeshInk.ivory,
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-    }
-}
-
-// Fine mesh lines: the one brand motif, drawn not decorated.
-@Composable
-private fun MeshLines(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val step = size.width / 9f
-        var x = step
-        while (x < size.width) {
-            drawLine(PayMeshInk.hairlineOnInk, Offset(x, 0f), Offset(x - size.height * 0.12f, size.height),
-                strokeWidth = 1f, cap = StrokeCap.Round)
-            x += step
-        }
-    }
-}
-
-@Composable
-private fun OnboardingScreen(onDone: () -> Unit) {
-    var page by remember { mutableIntStateOf(0) }
-    val pages = listOf(
-        Triple("Pay without\nmobile data",
-            "PayMesh guides you into your bank's own *99# menu or the UPI 123PAY voice call. " +
-                "No internet, no account, no wallet to top up. One bar of signal is enough.",
-            Icons.Outlined.SignalCellularAlt),
-        Triple("Scan a\nshop QR",
-            "Point at the shop's UPI QR and check the full UPI ID. The name inside a QR is not " +
-                "bank-verified, so confirm the name your bank shows before you enter your PIN.",
-            Icons.Outlined.QrCodeScanner),
-        Triple("Or pay a\nphone number",
-            "Pick a contact or type the number, whole rupees up to ₹4,999. 123PAY pays mobile " +
-                "numbers. It cannot pay a letter-based UPI ID from a QR.",
-            Icons.Outlined.Contacts),
-        Triple("Finish in *99#\nor 123PAY",
-            "PayMesh dials and shows each step. *99# does not work on Jio, use 123PAY there. " +
-                "Your PIN goes only into the bank menu or call, never into PayMesh.",
-            Icons.Outlined.Dialpad),
-        Triple("Wait for\nthe bank SMS",
-            "Confirmed means your bank's SMS matched the exact amount. No matching SMS means " +
-                "unverified, never success. Check your bank before paying again.",
-            Icons.Outlined.VerifiedUser),
-        Triple("Receiving money\nneeds no PIN",
-            "A scan, PIN or OTP to receive money is a scam. PIN means money out. Verify in your " +
-                "bank app before releasing goods, and install PayMesh only from a source you trust.",
-            Icons.Outlined.Lock),
-    )
-    val (title, body, icon) = pages[page]
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("PayMesh", style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (page < pages.lastIndex) {
-                TextButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        // Thin progress track, not chip dots.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            pages.indices.forEach { index ->
-                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
-                    .background(if (index <= page) MaterialTheme.colorScheme.onBackground
-                        else MaterialTheme.colorScheme.outlineVariant))
-            }
-        }
-        // Visual stage: ink panel, mesh lines, one large glyph. No card twin.
-        Box(
-            Modifier.fillMaxWidth().height(264.dp).clip(RoundedCornerShape(32.dp))
-                .background(Brush.verticalGradient(listOf(
-                    Color(0xFFB50909), Color(0xFFF0370A), Color(0xFFFF7A1A)))),
-        ) {
-            MeshLines(Modifier.fillMaxSize())
-            Column(Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Offline UPI", color = PayMeshInk.mutedOnInk,
-                        style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.weight(1f))
-                    Text("${page + 1} / ${pages.size}", color = PayMeshInk.mutedOnInk,
-                        style = MaterialTheme.typography.labelMedium)
-                }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Box(Modifier.size(96.dp).clip(RoundedCornerShape(24.dp))
-                        .border(1.dp, PayMeshInk.hairlineOnInk, RoundedCornerShape(24.dp)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = Color.White,
-                            modifier = Modifier.size(46.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text("${page + 1}", color = PayMeshInk.hairlineOnInk,
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.SemiBold)
-                }
-                Text(
-                    when (page) {
-                        0 -> "*99#   ·   123PAY"
-                        1 -> "Check the full UPI ID"
-                        2 -> "Whole rupees, up to ₹4,999"
-                        3 -> "PIN only in the bank session"
-                        4 -> "Exact amount, bank sender"
-                        else -> "PIN means money out"
-                    },
-                    color = PayMeshInk.ivory, style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            Text(body, style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.weight(1f))
-        Button(onClick = { if (page < pages.lastIndex) page++ else onDone() },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)) {
-            Text(if (page < pages.lastIndex) "Continue" else "Get started",
-                fontWeight = FontWeight.SemiBold)
-        }
-        if (page > 0) {
-            TextButton(onClick = { page-- },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("Back", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
 @Composable
 private fun SetupScreen(
     settings: AppSettings, repo: PayMeshRepository, onDone: () -> Unit, onSkip: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var bank by remember(settings.bankName) { mutableStateOf(settings.bankName) }
-    var customBank by remember { mutableStateOf("") }
+    val scope = storageScope()
+    var bank by remember(settings.bankName) { mutableStateOf(if (settings.bankName.isBlank() || settings.bankName in BANKS) settings.bankName else "Other") }
+    var customBank by remember { mutableStateOf(if (bank == "Other") settings.bankName else "") }
     var accepted by remember { mutableStateOf(settings.disclaimerAccepted) }
     var showDisclaimer by remember { mutableStateOf(false) }
     var sims by remember { mutableStateOf(SimInfo.activeSims(context)) }
@@ -589,9 +522,12 @@ private fun SetupScreen(
         Text("Choose your bank and SIM", style = MaterialTheme.typography.titleLarge)
         Text("PayMesh needs this only to warn you before dialling, for example when *99# " +
             "cannot work on Jio or a call would leave on the wrong SIM.")
-        Text("Bank", style = MaterialTheme.typography.titleMedium)
+        var search by remember { mutableStateOf("") }
+        OutlinedTextField(search, { search = it }, label = { Text("Find your bank") }, singleLine = true)
+        Text("Android chooses the calling SIM. Check the registered SIM in the dialler. Saved slots are reminders only.")
+        if (sims.none { it.slot == primarySlot }) Text("No active primary SIM selected. Check before calling.")
         LazyColumn(Modifier.height(180.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(BANKS) { name ->
+            items(BANKS.filter { it == "Other" || it.contains(search, true) }) { name ->
                 FilterChip(selected = bank == name, onClick = { bank = name }, label = { Text(name) })
             }
         }
@@ -660,7 +596,7 @@ private fun SetupScreen(
                     onDone()
                 }
             },
-            enabled = accepted && bank.isNotBlank(),
+            enabled = accepted && bank.isNotBlank() && (bank != "Other" || customBank.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Save and test routes") }
         TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
@@ -670,19 +606,25 @@ private fun SetupScreen(
 @Composable
 private fun TestRoutesScreen(settings: AppSettings, repo: PayMeshRepository, onDone: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = storageScope()
     var ussd by remember(settings.ussdTested) { mutableStateOf(settings.ussdTested) }
     var ivr by remember(settings.ivrTested) { mutableStateOf(settings.ivrTested) }
+    var triedUssd by remember(settings.ussdCode) { mutableStateOf(false) }
+    var triedIvr by remember(settings.ivrNumber) { mutableStateOf(false) }
+    var unavailable by remember { mutableStateOf(false) }
     ScreenColumn {
+        if (unavailable) Text("Dialler unavailable. Check your phone app.", color = MaterialTheme.colorScheme.error)
         Text("Check each route once", style = MaterialTheme.typography.titleLarge)
         Text("Dial each service and stop before paying anything. If the bank menu or voice " +
-            "service answers, mark it working. Scan QR unlocks after the *99# check; " +
-            "Pay Contact unlocks after the 123PAY check.")
+            "service answers, mark it working. You will see a warning before using an untested service.")
         InfoCard("*99# USSD (QR payments)",
             if (ussd) "Marked working on this phone." else "Not checked yet. Does not work on Jio.")
+        Button(onClick = {
+            triedUssd = Dialer.dialUssd(context, settings.ussdCode)
+            unavailable = !triedUssd
+        }) { Text("Dial ${settings.ussdCode}") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { Dialer.dialUssd(context, settings.ussdCode) }) { Text("Dial *99#") }
-            OutlinedButton(onClick = {
+            OutlinedButton(enabled = triedUssd, onClick = {
                 ussd = true
                 scope.launch { repo.updateSettings { it.copy(ussdTested = true) } }
             }) { Text("It worked") }
@@ -693,11 +635,12 @@ private fun TestRoutesScreen(settings: AppSettings, repo: PayMeshRepository, onD
         }
         InfoCard("UPI 123PAY call (phone-number payments)",
             (if (ivr) "Marked working. " else "Not checked yet. ") + Rails.IVR_VERIFY_NOTE)
+        Button(onClick = {
+            triedIvr = Dialer.dialIvr(context, settings.ivrNumber)
+            unavailable = !triedIvr
+        }) { Text("Call ${settings.ivrNumber}") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { Dialer.dialIvr(context, settings.ivrNumber) }) {
-                Icon(Icons.Outlined.Phone, contentDescription = null); Text(" Call ${settings.ivrNumber}")
-            }
-            OutlinedButton(onClick = {
+            OutlinedButton(enabled = triedIvr, onClick = {
                 ivr = true
                 scope.launch { repo.updateSettings { it.copy(ivrTested = true) } }
             }) { Text("It worked") }
@@ -712,396 +655,21 @@ private fun TestRoutesScreen(settings: AppSettings, repo: PayMeshRepository, onD
 }
 
 @Composable
-private fun HomeScreen(
-    settings: AppSettings, intents: List<PaymentIntent>,
-    onScan: () -> Unit, onPayContact: () -> Unit, onSetup: () -> Unit,
-    onDetail: (String) -> Unit, onQueue: () -> Unit,
-) {
-    val pending = intents.filter { it.isPending }
-    val recent = intents.filter { it.isTerminal }.take(5)
-    val confirmed = intents.filter { it.status == PaymentStatus.CONFIRMED && !it.manuallyConfirmed }
-    val confirmedTotal = confirmed.sumOf { it.amount.paise }
-    val scanEnabled = settings.ussdTested || settings.setupSkipped
-    val contactEnabled = settings.ivrTested || settings.setupSkipped
-    var qrMode by remember { mutableStateOf(true) }
-    // Real chart data: bank-confirmed total per month, last six months.
-    val monthTotals = remember(intents) {
-        val cal = Calendar.getInstance()
-        (5 downTo 0).map { back ->
-            val c = cal.clone() as Calendar
-            c.add(Calendar.MONTH, -back)
-            val y = c.get(Calendar.YEAR); val m = c.get(Calendar.MONTH)
-            val total = confirmed.filter {
-                val d = Calendar.getInstance().apply { timeInMillis = it.createdAtMillis }
-                d.get(Calendar.YEAR) == y && d.get(Calendar.MONTH) == m
-            }.sumOf { it.amount.paise }
-            SimpleDateFormat("MMM", Locale.ENGLISH).format(c.time) to total
-        }
-    }
-    val payees = intents.map { it.payeeName.ifBlank { it.payee } }
-        .filter { it.isNotBlank() }.distinct().take(3)
-    val qrCount = intents.count { it.channel == HandoffChannel.USSD_99 }
-    val phoneCount = intents.count { it.channel == HandoffChannel.IVR_123PAY }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        // Hero: black into ember, segmented route switch, giant centred amount,
-        // avatar row, real monthly chart with black tooltip. Orange undercard below.
-        Column {
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp))
-                    .background(Brush.verticalGradient(listOf(
-                        Color(0xFFB50909), Color(0xFFE5220A), Color(0xFFF0370A),
-                        Color(0xFFFF5A0A), Color(0xFFFF7A1A)))),
-            ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f)).padding(5.dp),
-                    ) {
-                        listOf(true to "*99#  QR", false to "123PAY  Phone").forEach { (mode, label) ->
-                            Box(
-                                Modifier.weight(1f).clip(CircleShape)
-                                    .background(if (qrMode == mode) Color.White.copy(alpha = 0.22f)
-                                        else Color.Transparent)
-                                    .clickable { qrMode = mode }
-                                    .semantics { contentDescription = label }
-                                    .padding(vertical = 11.dp).heightIn(min = 48.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(label, color = Color.White,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (qrMode == mode) FontWeight.SemiBold
-                                        else FontWeight.Medium)
-                            }
-                        }
-                    }
-                    Column(Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Bank-confirmed so far", color = Color.White.copy(alpha = 0.75f),
-                            style = MaterialTheme.typography.bodySmall)
-                        Text(Money(confirmedTotal).display(), color = Color.White,
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = MaterialTheme.typography.displaySmall.fontSize * 1.25f),
-                            fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text(
-                            settings.bankName.ifBlank { "Bank not set yet" } +
-                                if (settings.primarySimSlot >= 0)
-                                    "  ·  SIM ${settings.primarySimSlot + 1}" else "",
-                            color = Color.White.copy(alpha = 0.75f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(54.dp).clip(CircleShape).background(Color.White)
-                                .clickable(enabled = contactEnabled) { onPayContact() }
-                                .semantics { contentDescription = "Pay a phone number" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null,
-                                tint = Color(0xFF0A0A0A), modifier = Modifier.size(27.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Row {
-                            val tints = listOf(Color(0xFFFFB45C), Color(0xFFFF7A1A), Color(0xFFFFB45C))
-                            payees.forEachIndexed { i, name ->
-                                Box(
-                                    Modifier.offset(x = (-12 * i).dp).size(54.dp)
-                                        .clip(CircleShape).background(tints[i % tints.size])
-                                        .border(2.dp, Color(0xFFB50909), CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(name.trim().firstOrNull()?.uppercase() ?: "?",
-                                        color = Color(0xFF0A0A0A),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            if (payees.isEmpty()) {
-                                Box(Modifier.size(54.dp).clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f)),
-                                    contentAlignment = Alignment.Center) {
-                                    Text("You", color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier.size(54.dp).clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.18f))
-                                .clickable(enabled = scanEnabled) { onScan() }
-                                .semantics { contentDescription = "Scan a UPI QR code" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null,
-                                tint = Color.White, modifier = Modifier.size(26.dp))
-                        }
-                    }
-                    // Chart with black tooltip on the latest month.
-                    Box(Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End) {
-                                Column(
-                                    Modifier.clip(RoundedCornerShape(16.dp))
-                                        .background(Color(0xFF0A0A0A))
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                ) {
-                                    Text(Money(monthTotals.last().second).display(),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold)
-                                    Text("confirmed in ${monthTotals.last().first}",
-                                        color = Color.White.copy(alpha = 0.65f),
-                                        style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            val chartProgress by animateFloatAsState(
-                                targetValue = 1f, animationSpec = tween(700),
-                                label = "chart")
-                            Canvas(Modifier.fillMaxWidth().height(84.dp)) {
-                                val max = monthTotals.maxOf { it.second }.coerceAtLeast(1L).toFloat()
-                                val stepX = size.width / (monthTotals.size - 1).coerceAtLeast(1)
-                                val path = Path()
-                                monthTotals.forEachIndexed { i, (_, v) ->
-                                    val x = stepX * i * chartProgress
-                                    val y = size.height - 10f -
-                                        (v / max) * (size.height - 24f)
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, Color.White, style = Stroke(width = 3f,
-                                    cap = StrokeCap.Round))
-                                val lastY = size.height - 10f -
-                                    (monthTotals.last().second / max) * (size.height - 24f)
-                                drawCircle(Color.White, 7f, Offset(size.width, lastY))
-                                drawCircle(Color(0xFF0A0A0A), 3.5f, Offset(size.width, lastY))
-                            }
-                            Row(Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween) {
-                                monthTotals.forEach { (label, _) ->
-                                    Text(label, color = Color.White.copy(alpha = 0.8f),
-                                        style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RoutePill(if (settings.ussdTested) "*99# ready" else "*99# untested",
-                            settings.ussdTested)
-                        RoutePill(if (settings.ivrTested) "123PAY ready" else "123PAY untested",
-                            settings.ivrTested)
-                    }
-                }
-            }
-            // Orange undercard: the one primary action, peeking under the hero.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp)
-                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                    .background(Color(0xFFFF5A0A))
-                    .clickable(enabled = if (qrMode) scanEnabled else contactEnabled) {
-                        if (qrMode) onScan() else onPayContact()
-                    }
-                    .semantics { contentDescription =
-                        if (qrMode) "Scan and pay" else "Pay a phone number" }
-                    .padding(horizontal = 22.dp, vertical = 20.dp).heightIn(min = 64.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(if (qrMode) Icons.Outlined.QrCodeScanner else Icons.Outlined.Dialpad,
-                    contentDescription = null, tint = Color.White,
-                    modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    when {
-                        qrMode && scanEnabled -> "Scan and pay"
-                        qrMode -> "Scan unlocks after *99# test"
-                        contactEnabled -> "Pay a phone number"
-                        else -> "Phone pay unlocks after 123PAY test"
-                    },
-                    color = Color.White, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        // Black card visual: identity only, honestly not a bank card or wallet.
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF0A0A0A)).padding(22.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("PayMesh", color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(width = 44.dp, height = 8.dp).clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(
-                            Color(0xFFF0370A), Color(0xFFFFB45C)))))
-                }
-                Text("Offline guide · no wallet, no balance",
-                    color = Color.White.copy(alpha = 0.75f),
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("Not a bank card. Your money stays in your bank; " +
-                    "PIN only in the bank session.",
-                    color = Color.White.copy(alpha = 0.55f),
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        // Quick actions
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            QuickAction(Icons.Outlined.QrCodeScanner, "Scan", scanEnabled) { onScan() }
-            QuickAction(Icons.Outlined.Contacts, "Pay contact", contactEnabled) { onPayContact() }
-            QuickAction(Icons.Outlined.History, "History", true) { onQueue() }
-        }
-
-        if (!settings.ussdTested && !settings.ivrTested && !settings.setupSkipped) {
-            InfoCard("One setup check first",
-                "Test *99# and 123PAY once, so a payment never fails halfway on your SIM.",
-                Icons.Outlined.Warning)
-            Button(onClick = onSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text("Set up bank and SIM", fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        if (pending.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF0A0A0A)).clickable { onQueue() }
-                    .semantics { contentDescription = "${pending.size} payments waiting, open queue" }
-                    .padding(18.dp).heightIn(min = 64.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(Icons.Outlined.Schedule, contentDescription = null,
-                    tint = Color(0xFFFFB45C), modifier = Modifier.size(22.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${pending.size} waiting on your bank",
-                        style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text("Check the queue before paying again.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.7f))
-                }
-                Icon(Icons.Outlined.ArrowOutward, contentDescription = null,
-                    tint = Color(0xFFFFB45C), modifier = Modifier.size(19.dp))
-            }
-        }
-
-        // Categories grid: real counts, each tile goes somewhere useful.
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("Your payments", Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge)
-            Text("On this phone only", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CategoryTile(Modifier.weight(1f), Icons.Outlined.QrCode2, "QR payments",
-                    "$qrCount", "via *99#") { if (scanEnabled) onScan() }
-                CategoryTile(Modifier.weight(1f), Icons.Outlined.Dialpad, "Phone payments",
-                    "$phoneCount", "via 123PAY") { if (contactEnabled) onPayContact() }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CategoryTile(Modifier.weight(1f), Icons.Outlined.CheckCircle, "Confirmed",
-                    "${confirmed.size}", Money(confirmedTotal).display()) { onQueue() }
-                CategoryTile(Modifier.weight(1f), Icons.Outlined.Schedule, "Waiting",
-                    "${pending.size}", "check before retry") { onQueue() }
-            }
-        }
-
-        Text("Recent", style = MaterialTheme.typography.titleLarge)
-        if (recent.isEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(vertical = 8.dp)) {
-                Text("Nothing here yet", style = MaterialTheme.typography.titleMedium)
-                Text("Your first bank-confirmed payment will appear here. " +
-                    "Records never leave this phone.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                recent.forEach { intent -> PaymentRow(intent) { onDetail(intent.id) } }
-            }
-        }
-        Text("PIN only inside your bank menu or call. Receiving money never needs a scan or PIN.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun QuickAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier.size(62.dp).clip(CircleShape)
-                .background(if (enabled) Color(0xFF0A0A0A)
-                    else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(enabled = enabled) { onClick() }
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null,
-                tint = if (enabled) Color.White
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(27.dp))
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun CategoryTile(
-    modifier: Modifier, icon: ImageVector, label: String,
-    value: String, caption: String, onClick: () -> Unit,
-) {
-    Column(
-        modifier.clip(RoundedCornerShape(26.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
-            .clickable { onClick() }
-            .semantics { contentDescription = "$label, $value, $caption" }
-            .padding(18.dp).heightIn(min = 118.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(icon, contentDescription = null,
-                tint = Color(0xFFFF5A0A), modifier = Modifier.size(19.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(caption, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
+internal fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
     val name = intent.payeeName.ifBlank { intent.payee }
-    val confirmedRow = intent.status == PaymentStatus.CONFIRMED
+    val confirmedRow = intent.displayStatus == PaymentStatus.CONFIRMED
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
             .clickable { onClick() }
-            .semantics { contentDescription = "$name, ${intent.amount.display()}, ${statusLabel(intent.status)}" }
+            .semantics { contentDescription = "$name, ${intent.amount.display()}, ${statusLabel(intent.displayStatus)}" }
             .padding(horizontal = 16.dp, vertical = 14.dp).heightIn(min = 68.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(46.dp).clip(CircleShape)
-            .background(if (confirmedRow) Color(0xFF14532D) else Color(0xFFB50909)),
+            .background(if (confirmedRow) Color(0xFF14532D) else Color(0xFF80502F)),
             contentAlignment = Alignment.Center) {
             Text(name.trim().firstOrNull()?.uppercase() ?: "?",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
@@ -1113,30 +681,29 @@ private fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(
-                    when (intent.status) {
+                    when (intent.displayStatus) {
                         PaymentStatus.CONFIRMED -> Icons.Outlined.CheckCircle
                         PaymentStatus.FAILED, PaymentStatus.CANCELLED -> Icons.Outlined.Error
                         else -> Icons.Outlined.Schedule
                     },
-                    contentDescription = null, tint = statusColour(intent.status),
+                    contentDescription = null, tint = statusColour(intent.displayStatus),
                     modifier = Modifier.size(16.dp),
                 )
-                Text("${statusLabel(intent.status)} · ${formatDate(intent.createdAtMillis)}",
+                Text("${statusLabel(intent.displayStatus)}\n${formatDate(intent.createdAtMillis)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text(intent.amount.display(), style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = if (confirmedRow) Color(0xFF15803D)
+            color = if (confirmedRow) statusColour(intent.displayStatus)
                 else MaterialTheme.colorScheme.onSurface)
     }
 }
 
 @Composable
 private fun PayQrScreen(
-    payment: UpiQrPayment, settings: AppSettings,
+    payment: UpiQrPayment, settings: AppSettings, onVoice: () -> Unit,
     onPay: (Money, String) -> Unit, onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1152,11 +719,13 @@ private fun PayQrScreen(
     val sims = remember { SimInfo.activeSims(context) }
     val warnings = SimInfo.warnings(sims, settings.primarySimSlot, ussd = true)
     ScreenColumn {
-        Text(payment.payeeName.ifBlank { "QR payee" }, style = MaterialTheme.typography.titleLarge)
-        Text("Name in QR, not bank-verified. Check the full UPI ID below and the name " +
+        Text(payment.payeeName.ifBlank { "Pay a UPI ID" }, style = MaterialTheme.typography.titleLarge)
+        TextButton(onClick = onVoice) { Text("On Jio? Use a phone number with 123PAY") }
+        if (payment.transactionRef.isNotBlank()) Text("Merchant reference · ${payment.transactionRef}")
+        Text("Check the full UPI ID below and the name " +
             "the bank shows before entering your PIN. A tampered sticker QR can point to a fraudster.",
             style = MaterialTheme.typography.bodySmall)
-        if (payment.isDynamic) {
+        if (payment.fixedAmount) {
             InfoCard("Bill QR", "This is a per-bill QR with a fixed amount. It may expire; " +
                 "if the bank rejects it, ask the merchant for a fresh code.", Icons.Outlined.Warning)
         }
@@ -1168,7 +737,7 @@ private fun PayQrScreen(
         }
         OutlinedTextField(amountText, { amountText = it }, label = { Text("Amount in rupees") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            enabled = !payment.isDynamic,
+            enabled = !payment.fixedAmount,
             modifier = Modifier.fillMaxWidth())
         if (check is Rails.AmountCheck.Error && amountText.isNotBlank()) {
             Text(check.message, color = MaterialTheme.colorScheme.error)
@@ -1183,7 +752,7 @@ private fun PayQrScreen(
         Text(Rails.CHARGES_NOTE, style = MaterialTheme.typography.bodySmall)
         Button(onClick = { if (amount != null) onPay(amount, note.trim()) },
             enabled = check is Rails.AmountCheck.Ok, modifier = Modifier.fillMaxWidth()) {
-            Text("Dial *99# and pay")
+            Text("Review *99# payment")
         }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
     }
@@ -1192,10 +761,10 @@ private fun PayQrScreen(
 @Composable
 private fun PayContactScreen(
     settings: AppSettings,
-    onPay: (String, String, Money, String) -> Unit, onBack: () -> Unit,
+    onPay: (String, String, Money, String, HandoffChannel, String?) -> Unit, onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = storageScope()
     var mobile by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
@@ -1216,14 +785,26 @@ private fun PayContactScreen(
 
     val normalised = Rails.normaliseIndianMobile(mobile)
     val amount = Money.parse(amountText)
-    val check = Rails.checkAmount(amount, HandoffChannel.IVR_123PAY)
     val sims = remember { SimInfo.activeSims(context) }
-    val warnings = SimInfo.warnings(sims, settings.primarySimSlot, ussd = false)
+    val jio = sims.any { it.isJio && (it.slot == settings.primarySimSlot || it.isDefaultVoice) }
+    var ussd by remember { mutableStateOf(false) }
+    var useShortcut by remember { mutableStateOf(false) }
+    var prefix by remember { mutableStateOf("") }
+    val route = if (ussd) HandoffChannel.USSD_99 else HandoffChannel.IVR_123PAY
+    val check = Rails.checkAmount(amount, route)
+    val shortcut = if (ussd && useShortcut && normalised != null && amount != null)
+        Rails.mobileShortcut(prefix, normalised, amount) else null
+    val warnings = SimInfo.warnings(sims, settings.primarySimSlot, ussd)
 
     ScreenColumn {
-        Text("Pay by phone number", style = MaterialTheme.typography.titleLarge)
-        Text("123PAY voice call. Whole rupees, up to ₹4,999 in PayMesh " +
-            "(official 123PAY limit ₹10,000; the lower cap is a PayMesh safety choice).")
+        Text("Pay by phone number · +91", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!ussd, { ussd = false }, label = { Text("123PAY · Jio") })
+            FilterChip(ussd, { ussd = true }, label = { Text("*99# menu") })
+        }
+        if (jio) Text("For Jio, choose 123PAY and use the bank-registered SIM.")
+        Text(if (ussd) "Use a supported non-Jio SIM. Limit ₹5,000." else
+            "123PAY voice call. Whole rupees up to ₹4,999.")
         OutlinedButton(onClick = {
             if (ContactsRepository.hasPermission(context)) {
                 scope.launch { contacts = ContactsRepository.load(context); showContacts = true }
@@ -1245,7 +826,7 @@ private fun PayContactScreen(
         OutlinedTextField(amountText, { amountText = it }, label = { Text("Amount in whole rupees") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(50, 100, 200, 500, 1000).forEach { value ->
                 AssistChip(onClick = { amountText = value.toString() }, label = { Text("₹$value") })
             }
@@ -1256,19 +837,27 @@ private fun PayContactScreen(
         OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") },
             modifier = Modifier.fillMaxWidth())
         warnings.forEach { InfoCard("Before you call", it, Icons.Outlined.Warning) }
+        if (ussd) {
+            ToggleRow("Bank supports phone and amount shortcut", useShortcut) { useShortcut = it }
+            if (useShortcut) {
+                Text("Enter only the Send Money prefix your bank gave you, starting with *99*1. " +
+                    "It must accept mobile then whole rupees. Never enter a PIN. Turn off to use the menu.")
+                OutlinedTextField(prefix, { prefix = it.take(12) }, label = { Text("Bank prefix without #") })
+                Text(shortcut?.let { "Review before dialling: $it" } ?: "Check the prefix, mobile and amount.")
+            }
+        }
         if (normalised != null && amount != null) {
-            InfoCard("On the 123PAY call",
-                Rails.ivrGuideSteps(normalised, amount).joinToString("\n") { "• $it" })
+            val steps = if (ussd) Rails.ussdGuideSteps(normalised, amount) else Rails.ivrGuideSteps(normalised, amount)
+            InfoCard(if (ussd) "Check the bank menu" else "On the 123PAY call",
+                steps.joinToString("\n") { "• $it" })
         }
-        Text(Rails.IVR_VERIFY_NOTE + " " + Rails.CHARGES_NOTE,
-            style = MaterialTheme.typography.bodySmall)
+        Text(if (ussd) Rails.CHARGES_NOTE else Rails.IVR_VERIFY_NOTE, style = MaterialTheme.typography.bodySmall)
         Button(
-            onClick = { if (normalised != null && amount != null) onPay(normalised, name.trim(), amount, note.trim()) },
-            enabled = normalised != null && check is Rails.AmountCheck.Ok,
+            onClick = { if (normalised != null && amount != null)
+                onPay(normalised, name.trim(), amount, note.trim(), route, shortcut) },
+            enabled = normalised != null && check is Rails.AmountCheck.Ok && (!ussd || !useShortcut || shortcut != null),
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Outlined.Phone, contentDescription = null); Text("  Call 123PAY and pay")
-        }
+        ) { Text(if (ussd) "Review *99# payment" else "Review 123PAY payment") }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
     }
 
@@ -1295,7 +884,7 @@ private fun ContactPickerDialog(
                 OutlinedTextField(query, { query = it }, label = { Text("Search") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth())
-                if (filtered.isEmpty()) Text("No contacts with a valid Indian mobile number found.")
+        if (filtered.isEmpty()) Text("No contacts with a valid Indian mobile number found.")
                 LazyColumn(Modifier.height(320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(filtered) { entry ->
                         Column(Modifier.fillMaxWidth().clickable { onPick(entry) }.padding(8.dp)) {
@@ -1313,13 +902,13 @@ private fun ContactPickerDialog(
 @Composable
 private fun WaitingScreen(
     intent: PaymentIntent, settings: AppSettings, repo: PayMeshRepository,
-    onDone: () -> Unit, onDetail: () -> Unit,
+    onPaste: (String) -> Unit, onDone: () -> Unit, onDetail: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = storageScope()
     var pasteText by remember { mutableStateOf("") }
-    var pasteResult by remember { mutableStateOf<String?>(null) }
-    var secondsLeft by remember(intent.id) { mutableIntStateOf(600) }
+    var showPaste by remember { mutableStateOf(false) }
+    var secondsLeft by remember(intent.id) { mutableIntStateOf(630) }
     var smsGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
             PackageManager.PERMISSION_GRANTED)
@@ -1331,110 +920,122 @@ private fun WaitingScreen(
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(intent.id) {
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    LaunchedEffect(intent.id, intent.displayStatus) {
+        if (!intent.isPending) {
+            GuideOverlayService.stop(context)
+            return@LaunchedEffect
         }
-        while (secondsLeft > 0 && intent.isPending) {
-            delay(1000); secondsLeft--
+        val until = intent.updatedAtMillis + Rails.CONFIRMATION_WINDOW_MILLIS + Rails.CONFIRMATION_GRACE_MILLIS
+        while (true) {
+            secondsLeft = ((until - System.currentTimeMillis()).coerceAtLeast(0) / 1000).toInt()
+            if (System.currentTimeMillis() > until) break
+            delay(1000)
         }
+        try { repo.reconcileStalePending() } catch (_: IOException) { return@LaunchedEffect }
     }
 
-    // A very short IVR call that ends immediately is treated as cancelled,
-    // never as success. USSD sessions are not auto-cancelled this way.
-    DisposableEffect(intent.id) {
-        var offhookAt = 0L
-        val watcher = CallStateWatcher(context) { phase ->
-            if (intent.channel == HandoffChannel.IVR_123PAY && intent.isPending) {
-                when (phase) {
-                    CallPhase.OFFHOOK -> offhookAt = System.currentTimeMillis()
-                    CallPhase.IDLE -> {
-                        if (offhookAt > 0 && System.currentTimeMillis() - offhookAt < 5_000) {
-                            scope.launch { SmsIngestion.cancelPending(context, intent.id) }
-                        }
-                        offhookAt = 0
-                    }
-                    CallPhase.RINGING -> Unit
-                }
-            }
-        }
-        watcher.start()
-        onDispose { watcher.stop() }
-    }
-
+    // General call state cannot identify which bank session ended.
+    var retry by remember { mutableStateOf(false) }
+    var retryError by remember { mutableStateOf(false) }
+    if (retry && intent.isPending) AlertDialog(onDismissRequest = { retry = false },
+        title = { Text("Reopen the dialler?") },
+        text = { Text("Check your bank first. Repeating a payment may debit you twice. This will not extend the message window.") },
+        confirmButton = { TextButton(onClick = {
+            retry = false
+            retryError = !(if (intent.channel == HandoffChannel.USSD_99) Dialer.dialUssd(context, settings.ussdCode)
+                else Dialer.dialIvr(context, settings.ivrNumber))
+        }) { Text("Open dialler") } },
+        dismissButton = { TextButton(onClick = { retry = false }) { Text("Back") } })
+    val motion = LocalMotion.current
     ScreenColumn {
-        when (intent.status) {
-            PaymentStatus.CONFIRMED -> {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = null,
-                    tint = statusColour(intent.status))
-                Text("Bank SMS matches", style = MaterialTheme.typography.headlineMedium)
-                Text("${intent.amount.display()} to ${intent.payeeName.ifBlank { intent.payee }}")
-                intent.confirmationExcerpt?.let { Text(it) }
-                Text("Verify in your bank app/statement before releasing goods. " +
-                    "A fake SMS can copy bank wording.", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = { GuideOverlayService.stop(context); Dialer.clearClipboard(context); onDone() },
-                    modifier = Modifier.fillMaxWidth()) { Text("Done") }
-            }
-            PaymentStatus.FAILED, PaymentStatus.CANCELLED -> {
-                Icon(Icons.Outlined.Error, contentDescription = null, tint = statusColour(intent.status))
-                Text(statusLabel(intent.status), style = MaterialTheme.typography.headlineMedium)
-                Text(intent.failureReason ?: "Check with your bank before trying again.")
-                Button(onClick = { GuideOverlayService.stop(context); onDone() },
-                    modifier = Modifier.fillMaxWidth()) { Text("Done") }
-            }
-            PaymentStatus.NEEDS_REVIEW, PaymentStatus.UNVERIFIED -> {
-                Icon(Icons.Outlined.Warning, contentDescription = null, tint = statusColour(intent.status))
-                Text(statusLabel(intent.status), style = MaterialTheme.typography.headlineMedium)
-                Text("PayMesh does not know whether this payment went through. " +
-                    "Check your bank statement or SMS inbox before paying again.")
-                Button(onClick = { GuideOverlayService.stop(context); onDone() },
-                    modifier = Modifier.fillMaxWidth()) { Text("Done") }
-            }
-            else -> {
-                Icon(Icons.Outlined.Schedule, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary)
-                Text("Waiting for your bank", style = MaterialTheme.typography.headlineMedium)
-                Text("${intent.amount.display()} to ${intent.payeeName.ifBlank { intent.payee }}")
-                Text("Finish the bank ${if (intent.channel == HandoffChannel.USSD_99) "*99# menu" else "123PAY call"}, " +
-                    "then wait for the bank SMS. A call ending is not a confirmation.")
-                Text("Confirmation window: ${secondsLeft / 60}:${(secondsLeft % 60).toString().padStart(2, '0')}")
-                if (!smsGranted) {
-                    InfoCard("SMS permission is off",
-                        "PayMesh cannot hear the bank confirmation automatically. Allow SMS access, " +
-                            "or paste the bank message below when it arrives.", Icons.Outlined.Warning)
-                    Button(onClick = { smsPermission.launch(Manifest.permission.RECEIVE_SMS) },
-                        modifier = Modifier.fillMaxWidth()) { Text("Allow SMS access") }
-                }
-                OutlinedButton(onClick = {
-                    if (intent.channel == HandoffChannel.USSD_99) Dialer.dialUssd(context, settings.ussdCode)
-                    else Dialer.dialIvr(context, settings.ivrNumber)
-                }, modifier = Modifier.fillMaxWidth()) { Text("Open dialler again") }
-                OutlinedTextField(pasteText, { pasteText = it },
-                    label = { Text("Paste bank confirmation SMS") },
-                    modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = {
-                    scope.launch {
-                        pasteResult = SmsIngestion.ingestPasted(context, intent.id, pasteText)
+        androidx.compose.animation.AnimatedContent(
+            targetState = intent.displayStatus,
+            transitionSpec = {
+                val duration = if (motion) 180 else 0
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(duration)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(duration))
+            },
+            label = "Payment status",
+        ) { state ->
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                when (state) {
+                    PaymentStatus.MESSAGE_MATCHED, PaymentStatus.CONFIRMED -> {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null,
+                            tint = statusColour(state))
+                        Text(statusLabel(state), style = MaterialTheme.typography.headlineMedium)
+                        Text("${intent.amount.display()} to ${intent.payeeName.ifBlank { intent.payee }}")
+                        intent.confirmationExcerpt?.let { Text(it) }
+                        Text("Verify in your bank app/statement before releasing goods. " +
+                            "A fake SMS can copy bank wording.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { GuideOverlayService.stop(context); Dialer.clearClipboard(context); onDone() },
+                            modifier = Modifier.fillMaxWidth()) { Text("Done") }
                     }
-                }, enabled = pasteText.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                    Text("Check pasted message")
-                }
-                pasteResult?.let { Text(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            repo.saveIntent(intent.copy(
-                                status = PaymentStatus.UNVERIFIED, manuallyConfirmed = true,
-                                failureReason = "You marked this paid. It is not bank-confirmed.",
-                            ))
-                            repo.closeSmsWindow()
+                    PaymentStatus.FAILED, PaymentStatus.CANCELLED -> {
+                        Icon(Icons.Outlined.Error, contentDescription = null, tint = statusColour(state))
+                        Text(statusLabel(state), style = MaterialTheme.typography.headlineMedium)
+                        Text(intent.failureReason ?: "Check with your bank before trying again.")
+                        Button(onClick = { GuideOverlayService.stop(context); onDone() },
+                            modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                    }
+                    PaymentStatus.NEEDS_REVIEW, PaymentStatus.UNVERIFIED -> {
+                        Icon(Icons.Outlined.Warning, contentDescription = null, tint = statusColour(state))
+                        Text(statusLabel(state), style = MaterialTheme.typography.headlineMedium)
+                        Text("PayMesh does not know whether this payment went through. " +
+                            "Check your bank statement or SMS inbox before paying again.")
+                        Button(onClick = { GuideOverlayService.stop(context); onDone() },
+                            modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                    }
+                    else -> {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary)
+                        Text("Waiting for your bank", style = MaterialTheme.typography.headlineMedium)
+                        Text("${intent.amount.display()} to ${intent.payeeName.ifBlank { intent.payee }}")
+                        Text("Finish the bank ${if (intent.channel == HandoffChannel.USSD_99) "*99# menu" else "123PAY call"}, " +
+                            "then wait for the bank SMS. A call ending is not a confirmation.")
+                        Text("Confirmation window: ${secondsLeft / 60}:${(secondsLeft % 60).toString().padStart(2, '0')}")
+                        InfoCard("Share your debit SMS", "Open Messages, select the bank SMS, then Share → PayMesh. " +
+                            "Check the sender, amount and reference before recording a match.")
+                        Button(onClick = {
+                            val app = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
+                            if (runCatching { context.startActivity(app) }.isFailure) showPaste = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Open Messages to share") }
+                        TextButton(onClick = { showPaste = !showPaste }) { Text("Paste SMS instead") }
+                        if (showPaste) {
+                            OutlinedTextField(pasteText, { pasteText = it.take(4096) },
+                                label = { Text("Paste bank confirmation SMS") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedButton(onClick = { onPaste(pasteText); pasteText = "" },
+                                enabled = pasteText.isNotBlank()) { Text("Review pasted message") }
                         }
-                    }, modifier = Modifier.weight(1f)) { Text("I paid (unverified)") }
-                    OutlinedButton(onClick = {
-                        scope.launch { SmsIngestion.cancelPending(context, intent.id) }
-                    }, modifier = Modifier.weight(1f)) { Text("Cancel payment") }
+                        if (BuildConfig.AUTO_SMS && android.os.Build.VERSION.SDK_INT >= 33) {
+                            TextButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                Text("Allow result notifications")
+                            }
+                        }
+                        if (BuildConfig.AUTO_SMS && !smsGranted) {
+                            InfoCard("SMS permission is off",
+                                "PayMesh cannot hear the bank confirmation automatically. Allow SMS access, " +
+                                    "or paste the bank message below when it arrives.", Icons.Outlined.Warning)
+                            Button(onClick = { smsPermission.launch(Manifest.permission.RECEIVE_SMS) },
+                                modifier = Modifier.fillMaxWidth()) { Text("Allow SMS access") }
+                        }
+                        OutlinedButton(onClick = { retry = true }, modifier = Modifier.fillMaxWidth()) { Text("Open dialler again") }
+                        if (retryError) Text("Dialler unavailable. No new session opened.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    repo.finish(intent.id) { it.copy(
+                                        status = PaymentStatus.UNVERIFIED, manuallyConfirmed = true,
+                                        failureReason = "You marked this paid. It is not bank-confirmed.",
+                                    ) }
+                                }
+                            }, modifier = Modifier.weight(1f)) { Text("I paid (unverified)") }
+                            OutlinedButton(onClick = {
+                                scope.launch { SmsIngestion.cancelPending(context, intent.id) }
+                            }, modifier = Modifier.weight(1f)) { Text("Stop tracking") }
+                        }
+                        TextButton(onClick = onDetail, modifier = Modifier.fillMaxWidth()) { Text("View detail") }
+                    }
                 }
-                TextButton(onClick = onDetail, modifier = Modifier.fillMaxWidth()) { Text("View detail") }
             }
         }
     }
@@ -1458,33 +1059,55 @@ private fun QueueScreen(
 private fun HistoryScreen(intents: List<PaymentIntent>, onDetail: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf("All") }
     val filtered = intents.filter {
+        when (filter) {
+            "Waiting" -> it.isPending
+            "Matched" -> it.displayStatus == PaymentStatus.CONFIRMED || it.status == PaymentStatus.MESSAGE_MATCHED
+            "Review" -> it.displayStatus in listOf(PaymentStatus.NEEDS_REVIEW, PaymentStatus.MESSAGE_MATCHED, PaymentStatus.UNVERIFIED)
+            "Failed" -> it.status == PaymentStatus.FAILED
+            else -> true
+        }
+    }.filter {
         query.isBlank() || it.payee.contains(query, true) ||
             it.payeeName.contains(query, true) || it.reference.contains(query, true) ||
             (it.bankReference?.contains(query, true) == true)
     }
-    ScreenColumn {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("On this phone only", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search,
-                    contentDescription = "Search history")
+    val groups = remember(filtered) { groupByDay(filtered) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "controls") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("On this phone only", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+                    Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search,
+                        contentDescription = "Search history")
+                }
             }
+            if (searching) {
+                OutlinedTextField(query, { query = it }, label = { Text("Search payee, reference") },
+                    modifier = Modifier.fillMaxWidth())
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All", "Waiting", "Matched", "Review", "Failed").forEach { label ->
+                    FilterChip(filter == label, { filter = label }, label = { Text(label) })
+                }
+            }
+            if (filtered.isEmpty()) Text("No payments found.")
         }
-        if (searching) {
-            OutlinedTextField(query, { query = it }, label = { Text("Search payee, reference") },
-                modifier = Modifier.fillMaxWidth())
-        }
-        if (filtered.isEmpty()) Text("No payments found.")
-        groupByDay(filtered).forEach { (label, group) ->
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            group.forEach { intent -> PaymentRow(intent) { onDetail(intent.id) } }
+        groups.forEach { (label, group) ->
+            item(key = "day-$label") { Text(label, style = MaterialTheme.typography.titleMedium) }
+            items(group, key = { "row-" + it.id }) { intent ->
+                PaymentRow(intent) { onDetail(intent.id) }
+            }
         }
     }
 }
 
 private fun groupByDay(intents: List<PaymentIntent>): List<Pair<String, List<PaymentIntent>>> {
-    val now = Calendar.getInstance()
     fun dayStart(offset: Int): Long = Calendar.getInstance().apply {
         add(Calendar.DAY_OF_YEAR, offset)
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
@@ -1507,13 +1130,13 @@ private fun groupByDay(intents: List<PaymentIntent>): List<Pair<String, List<Pay
 @Composable
 private fun DetailScreen(intent: PaymentIntent, repo: PayMeshRepository, onDeleted: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = storageScope()
     var confirmDelete by remember { mutableStateOf(false) }
     ScreenColumn {
         Text(intent.amount.display(), style = MaterialTheme.typography.headlineMedium)
-        Text(statusLabel(intent.status) +
+        Text(statusLabel(intent.displayStatus) +
             if (intent.manuallyConfirmed) " · marked by you, not bank-confirmed" else "",
-            color = statusColour(intent.status), style = MaterialTheme.typography.titleMedium)
+            color = statusColour(intent.displayStatus), style = MaterialTheme.typography.titleMedium)
         DetailRow("To", intent.payeeName.ifBlank { intent.payee })
         if (intent.payeeName.isNotBlank()) DetailRow("Payee ID / number", intent.payee)
         DetailRow("Route", when (intent.channel) {
@@ -1521,15 +1144,18 @@ private fun DetailScreen(intent: PaymentIntent, repo: PayMeshRepository, onDelet
             HandoffChannel.IVR_123PAY -> "UPI 123PAY call"
             else -> "Legacy record"
         })
+        DetailRow("Source", intent.source.name.lowercase().replace('_', ' '))
+        if (intent.qrReference.isNotEmpty()) DetailRow("Merchant reference", intent.qrReference)
+        if (intent.merchantCode.isNotEmpty()) DetailRow("Merchant code", intent.merchantCode)
         DetailRow("Date", formatDate(intent.createdAtMillis))
         DetailRow("PayMesh reference", intent.reference)
         intent.bankReference?.let { DetailRow("Bank reference", it) }
-        intent.confirmationExcerpt?.let { DetailRow("Bank confirmation", it) }
+        intent.confirmationExcerpt?.let { DetailRow("Message evidence", it) }
         intent.failureReason?.let { DetailRow("Note", it) }
         if (intent.note.isNotBlank()) DetailRow("Your note", intent.note)
         Text("This record is a personal note on your phone, not a bank receipt.",
             style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(enabled = !intent.isPending, onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Delete, contentDescription = null); Text("  Delete record")
         }
     }
@@ -1567,12 +1193,13 @@ private fun formatDate(millis: Long): String =
 
 @Composable
 private fun SettingsScreen(
+    onHelp: () -> Unit,
     settings: AppSettings, repo: PayMeshRepository,
     onTutorial: () -> Unit,
     onPrivacy: () -> Unit, onSetup: () -> Unit, onTest: () -> Unit, onReset: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = storageScope()
     var confirmClear by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     var permissionTick by remember { mutableIntStateOf(0) }
@@ -1602,14 +1229,14 @@ private fun SettingsScreen(
         }
         Text(Rails.IVR_VERIFY_NOTE, style = MaterialTheme.typography.bodySmall)
         Text("*99# language", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Rails.USSD_LANGUAGES.entries.take(6).forEach { (label, code) ->
                 FilterChip(selected = settings.ussdCode == code,
                     onClick = { scope.launch { repo.updateSettings { it.copy(ussdCode = code) } } },
                     label = { Text(label) })
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Rails.USSD_LANGUAGES.entries.drop(6).forEach { (label, code) ->
                 FilterChip(selected = settings.ussdCode == code,
                     onClick = { scope.launch { repo.updateSettings { it.copy(ussdCode = code) } } },
@@ -1634,23 +1261,32 @@ private fun SettingsScreen(
         ToggleRow("Lower call volume during guide", settings.lowerCallVolume) { value ->
             scope.launch { repo.updateSettings { it.copy(lowerCallVolume = value) } }
         }
-        ToggleRow("Vibrate on result", settings.vibrateOnResult) { value ->
+        if (BuildConfig.AUTO_SMS) ToggleRow("Vibrate on result", settings.vibrateOnResult) { value ->
             scope.launch { repo.updateSettings { it.copy(vibrateOnResult = value) } }
         }
 
+        ToggleRow("Reduce motion", settings.reduceMotion) { value ->
+            scope.launch { repo.updateSettings { it.copy(reduceMotion = value) } }
+        }
         Text("Appearance", style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeMode.entries.forEach { mode ->
                 FilterChip(selected = settings.themeMode == mode,
                     onClick = { scope.launch { repo.updateSettings { it.copy(themeMode = mode) } } },
                     label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) })
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Accent.entries.forEach { accent ->
                 FilterChip(selected = settings.accent == accent,
                     onClick = { scope.launch { repo.updateSettings { it.copy(accent = accent) } } },
-                    label = { Text(accent.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                    label = { Text(when (accent) {
+                        Accent.TEAL -> "Amber"
+                        Accent.BLUE -> "Apricot"
+                        Accent.VIOLET -> "Bronze"
+                        Accent.AMBER -> "Peach"
+                        Accent.MONO -> "White"
+                    }) })
             }
         }
         ToggleRow("Use system colours (Android 12+)", settings.dynamicColour) { value ->
@@ -1658,10 +1294,10 @@ private fun SettingsScreen(
         }
 
         Text("Permissions", style = MaterialTheme.typography.titleLarge)
-        listOf(
+        listOfNotNull(
             Manifest.permission.CAMERA to "Camera · scan QR codes",
             Manifest.permission.READ_CONTACTS to "Contacts · choose a recipient",
-            Manifest.permission.RECEIVE_SMS to "SMS · hear bank confirmations",
+            if (BuildConfig.AUTO_SMS) Manifest.permission.RECEIVE_SMS to "SMS · hear bank confirmations" else null,
             Manifest.permission.READ_PHONE_STATE to "Phone · SIM and call state",
             Manifest.permission.ANSWER_PHONE_CALLS to "Calls · end-call button in guide",
         ).forEach { (permission, label) ->
@@ -1688,13 +1324,14 @@ private fun SettingsScreen(
             Text("Reset app data")
         }
 
+        OutlinedButton(onClick = onHelp) { Text("Help & support") }
         Text("Help", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onTutorial, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("Replay tutorial")
         }
         Text("About", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onPrivacy, modifier = Modifier.fillMaxWidth()) { Text("Privacy") }
-        Text("PayMesh 1.0.0 by Mousam Mohan. A guide into *99# USSD and UPI 123PAY. " +
+        Text("PayMesh ${BuildConfig.VERSION_NAME} by Mousam Mohan. A guide into *99# USSD and UPI 123PAY. " +
             "Not affiliated with NPCI, UPI, RBI, any bank or telecom operator. " +
             "Build from source; no payment is processed by this app.")
     }
@@ -1702,7 +1339,7 @@ private fun SettingsScreen(
     if (confirmClear) {
         AlertDialog(onDismissRequest = { confirmClear = false },
             title = { Text("Clear payment history?") },
-            text = { Text("All PayMesh records on this phone will be deleted.") },
+            text = { Text("Payment history will be deleted. Replay protection stays until app reset.") },
             confirmButton = { TextButton(onClick = {
                 scope.launch { repo.clearHistory() }; confirmClear = false
             }) { Text("Clear") } },
@@ -1732,14 +1369,15 @@ private fun PrivacyScreen() {
     ScreenColumn {
         Text("Privacy", style = MaterialTheme.typography.titleLarge)
         Text("PayMesh works fully offline. It has no internet permission, no account, " +
-            "no analytics and no telemetry, so it cannot send your data anywhere.")
+            "only local analytics and no telemetry, so it cannot send your data anywhere.")
         Text("What stays on this phone", style = MaterialTheme.typography.titleMedium)
         Text("• Payment records you start, encrypted at rest with an Android Keystore key\n" +
             "• Your bank name, SIM choice and route-test results\n" +
             "• A short excerpt built from bank-confirmation fields, never the raw SMS body")
         Text("Permissions", style = MaterialTheme.typography.titleMedium)
-        Text("Camera reads QR codes. Contacts lets you pick a recipient. SMS access sees a " +
-            "bank confirmation as it arrives during a payment window; your inbox is never read. " +
+        Text("Camera reads QR codes. Contacts lets you pick a recipient. " +
+            (if (BuildConfig.AUTO_SMS) "SMS access checks incoming messages during a payment window. Your inbox is never read. "
+             else "This version only checks messages you share or paste. ") +
             "Phone access checks SIM/carrier and call state. The overlay guide only displays " +
             "steps; it cannot read the dialler or your PIN.")
         Text("Your PIN", style = MaterialTheme.typography.titleMedium)

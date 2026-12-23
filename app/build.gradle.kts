@@ -19,8 +19,21 @@ android {
         applicationId = "com.mousammohan.paymesh"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
+        versionCode = 12
         versionName = "1.0.0"
+    }
+
+    flavorDimensions += "confirmation"
+    productFlavors {
+        create("sms") {
+            dimension = "confirmation"
+            buildConfigField("boolean", "AUTO_SMS", "true")
+        }
+        create("noSms") {
+            dimension = "confirmation"
+            applicationIdSuffix = ".nosms"
+            buildConfigField("boolean", "AUTO_SMS", "false")
+        }
     }
 
     buildTypes {
@@ -28,7 +41,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
     }
     signingConfigs {
@@ -41,7 +54,21 @@ android {
             }
         }
     }
-    buildFeatures { compose = true }
+    signingConfigs.findByName("release")?.let {
+        buildTypes.getByName("release").signingConfig = it
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    packaging {
+        resources {
+            // kotlinx-coroutines-android registers Dispatchers.Main via
+            // META-INF/services; dropping it crashes Compose on launch.
+            merges += "META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory"
+            merges += "META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

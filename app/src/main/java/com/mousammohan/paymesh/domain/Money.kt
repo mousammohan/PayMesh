@@ -13,9 +13,12 @@ data class Money(val paise: Long) {
         else "₹$grouped.${remainderPaise.toString().padStart(2, '0')}"
     }
     companion object {
-        fun ofRupees(rupees: Long): Money = Money(rupees * 100)
+        fun ofRupees(rupees: Long): Money = Money(Math.multiplyExact(rupees, 100L))
         fun parse(text: String): Money? {
-            val cleaned = text.trim().removePrefix("₹").replace(",", "").trim()
+            val input = text.trim().removePrefix("₹").trim()
+            if (input.length > 32 || (',' in input && !input.matches(
+                    Regex("""[0-9]{1,3}(?:,[0-9]{2})*,[0-9]{3}(?:[.][0-9]{1,2})?""")))) return null
+            val cleaned = input.replace(",", "")
             val match = Regex("""^(\d+)(?:\.(\d{1,2}))?$""").matchEntire(cleaned) ?: return null
             val whole = match.groupValues[1].toLongOrNull() ?: return null
             if (whole > 10_000_000L) return null

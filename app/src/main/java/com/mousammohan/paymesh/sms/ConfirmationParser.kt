@@ -8,6 +8,7 @@ sealed interface ConfirmationResult {
         val bankReference: String?, val payeeName: String?,
     ) : ConfirmationResult
     data class Failure(val reference: String?, val reason: String, val amount: Money?) : ConfirmationResult
+    data object Reversal : ConfirmationResult
     data object Unrecognised : ConfirmationResult
     /** Money arrived (credit) or unrelated alert: never our outgoing success. */
     data object IncomingOrUnrelated : ConfirmationResult
@@ -26,12 +27,12 @@ object ConfirmationParser {
 
     private val referencePattern = Regex("""PM-[A-Z0-9]{6}""", RegexOption.IGNORE_CASE)
     private val amountPattern =
-        Regex("""(?:Rs\.?|INR|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+        Regex("""(?:Rs\.?|INR|₹)\s*([0-9](?:[0-9,]*[0-9])?(?:\.[0-9]{1,2})?)(?![0-9]|[.,][0-9])""", RegexOption.IGNORE_CASE)
     private val bareAmountPattern =
-        Regex("""\b(?:debited by|sent|paid|transferred)\s+(?:rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
+        Regex("""\b(?:debited by|sent|paid|transferred)\s+(?:rs\.?\s*)?([0-9](?:[0-9,]*[0-9])?(?:\.[0-9]{1,2})?)(?![0-9]|[.,][0-9])""",
             RegexOption.IGNORE_CASE)
     private val bankRefPattern =
-        Regex("""(?:ref(?:erence)?(?:\s*(?:no|number|id))?|utr|txn(?:\s*id)?|rrn)\s*[:\-]?\s*([A-Za-z0-9]{8,22})""",
+        Regex("""(?:ref(?:erence)?(?:\s*(?:number|no\.?|id))?|utr|txn(?:\s*id)?|rrn)\s*[:#\-]?\s*([A-Za-z0-9]{8,22})\b""",
             RegexOption.IGNORE_CASE)
     private val payeePattern =
         Regex("""\bto\s+([A-Za-z][A-Za-z .&'\-]{1,40}?)(?:\s+(?:has|is|was|on|via|ref|utr|txn)\b|[.;,]|$)""",
@@ -56,13 +57,20 @@ object ConfirmationParser {
     fun parse(message: String): ConfirmationResult {
         val text = message.lowercase()
         val reference = referencePattern.find(message)?.value?.uppercase()
+        if (Regex("""\b(otp|unsent|unpaid|cancelled|canceled|not (?:transferred|processed|completed)|do not share|pin|pending|processing|scheduled|awaiting|request|initiated|not (?:debited|paid|sent)|do not pay)\b""").containsMatchIn(text)) {
+            return ConfirmationResult.Unrecognised
+        }
+        if (listOf("refund", "refunded", "reversed", "reversal").any { wordIn(it, text) })
+            return ConfirmationResult.Reversal
+        if (listOf("card", "atm", "withdrawal").any { wordIn(it, text) })
+            return ConfirmationResult.IncomingOrUnrelated
         val amount = extractAmount(message)
         val bankRef = bankRefPattern.find(message)?.groupValues?.get(1)
 
         val futurePhrases = listOf("will be debited", "will be deducted", "mandate",
             "bill due", "payment due", "emi due", "minimum amount due")
         if (futurePhrases.any { wordIn(it, text) }) return ConfirmationResult.Unrecognised
-        if (rejectWords.any { wordIn(it, text) } && debitWords.none { wordIn(it, text) }) {
+        if (rejectWords.any { wordIn(it, text) }) {
             return ConfirmationResult.Unrecognised
         }
         if (failureWords.any { wordIn(it, text) }) {
@@ -84,12 +92,12 @@ object ConfirmationParser {
             val rawBefore = message.substring(maxOf(0, match.range.first - 24), match.range.first)
             val before = rawBefore.substringAfterLast('.').lowercase()
             if ("bal" in before || "balance" in before || "avl" in before) continue
-            val parsed = Money.parse(match.groupValues[1].replace(",", ""))
+            val parsed = Money.parse(match.groupValues[1])
             if (parsed != null && parsed.paise > 0) return parsed
         }
         // Some banks omit the currency marker: "debited by 450.0".
         bareAmountPattern.find(message)?.let { match ->
-            val parsed = Money.parse(match.groupValues[1].replace(",", ""))
+            val parsed = Money.parse(match.groupValues[1])
             if (parsed != null && parsed.paise > 0) return parsed
         }
         return null
@@ -97,7 +105,7 @@ object ConfirmationParser {
 
     /** Privacy-safe excerpt built only from extracted fields. */
     fun excerpt(result: ConfirmationResult.Success): String = buildString {
-        append("Bank confirmed")
+        append("Bank SMS matched")
         result.amount?.let { append(" ").append(it.display()) }
         result.payeeName?.let { append(" to ").append(it) }
         result.bankReference?.let { append(" · Ref ").append(it) }
@@ -149,7 +157,8 @@ object ConfirmationParser {
 
     fun fingerprint(sender: String, message: String): String {
         val normalised = message.lowercase().replace(Regex("""\s+"""), " ").trim()
-        return (sender.lowercase() + "|" + normalised).hashCode().toString(16) +
-            ":" + normalised.length
+        val bytes = (senderCore(sender) + "|" + normalised).toByteArray(Charsets.UTF_8)
+        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
     }
 }

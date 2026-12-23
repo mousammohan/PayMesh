@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.PersistableBundle
 import com.mousammohan.paymesh.domain.Rails
 
@@ -44,20 +43,27 @@ object Dialer {
 
     /** Copies a payee ID marked sensitive (hidden from clipboard previews on
      *  Android 13+). Callers clear it when the flow ends. */
+    private var owned: Pair<String, String>? = null
     fun copyText(context: Context, label: String, text: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
         val clip = ClipData.newPlainText(label, text)
-        if (Build.VERSION.SDK_INT >= 33) {
-            clip.description.extras = PersistableBundle().apply {
-                putBoolean("android.content.extra.IS_SENSITIVE", true)
-            }
+        val id = java.util.UUID.randomUUID().toString()
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+            putString("paymesh.clip", id)
         }
-        clipboard.setPrimaryClip(clip)
+        runCatching { clipboard.setPrimaryClip(clip); owned = id to text }
     }
 
     /** Wipes a copied payee ID once the flow ends. */
     fun clearClipboard(context: Context) {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-        runCatching { clipboard.clearPrimaryClip() }
+        val last = owned ?: return
+        owned = null
+        runCatching {
+            val clip = clipboard.primaryClip ?: return
+            if (clip.description.extras?.getString("paymesh.clip") == last.first &&
+                clip.getItemAt(0).text?.toString() == last.second) clipboard.clearPrimaryClip()
+        }
     }
 }

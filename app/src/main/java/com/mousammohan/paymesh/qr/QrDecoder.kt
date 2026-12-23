@@ -36,13 +36,22 @@ object QrDecoder {
 
     /** Decodes a picked image, downsampling large photos first. */
     fun decodeStream(input: InputStream): String? {
-        val bytes = input.readBytes()
+        val stream = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(16384)
+        while (true) {
+            val count = input.read(chunk)
+            if (count < 0) break
+            if (count == 0 || stream.size() + count > 8 * 1024 * 1024) return null
+            stream.write(chunk, 0, count)
+        }
+        val bytes = stream.toByteArray()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth !in 1..32768 || bounds.outHeight !in 1..32768) return null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        return decodeBitmap(bitmap)
+        return try { decodeBitmap(bitmap) } finally { bitmap.recycle() }
     }
 }

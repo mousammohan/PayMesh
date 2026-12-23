@@ -1,42 +1,9 @@
-# PayMesh Ink — design system
+# Obsidian Amber implementation
 
-Named system for PayMesh (by Mousam Mohan). Principles adapted from
-@zeeuiux carousel notes; identity and values are PayMesh's own.
+The supplied export has 32 HTML screen references, three raster references and a design note. Its web markup, simulated balances and remote assets are excluded from the Android runtime. The Tally image informed financial hierarchy, compact navigation and the dot illustration. The gradient and PayMesh images informed the native mesh mark, warm light and type contrast.
 
-## One thing first
-Amount is the largest element on home. One primary action per screen
-(Scan and pay on home, Continue in the tutorial, Pay on confirm screens).
+Theme.kt defines the dark default, system sans typography with tabular figures, Material shapes and a motion switch. The dark canvas is #090A08, navigation #0D0D0B, cards #171613, raised surfaces #24211D, primary #E58A50, highlights #F5B88C, text #F7F4EF and secondary text #AAA39A. Success uses #55B889 and errors #E56B62. User-selected light and Android dynamic color remain optional for compatibility. Earlier accent IDs map to warm variants.
 
-## Spacing
-4 / 8 / 12 / 16 / 24 / 32 only. Screen padding 24, section gaps 16–24,
-row gaps 8–12. Touch targets 48dp minimum (44+ rule).
+PaymentTools.kt draws cached radial lighting, the mesh wordmark, a dotted illustration and progress-driven monthly charts. The home screen reveals sections and the first five rows in order. Press scale, selection colors and navigation indicators respond to interaction. Intro pages and payment states crossfade. Visible currency totals render their actual values immediately. No animated intermediate rupee values are shown. Empty periods stay empty. The scanner beam runs only in a resumed camera view and honors motion preferences.
 
-## Type — few sizes
-44 amount (tabular numbers) · 30 headline · 20 title · 16 title/body ·
-15 body · 13 secondary · 12 label. Hierarchy by grey, not more sizes:
-primary text, secondary grey, tertiary muted. Amounts tabular and
-right-aligned in lists.
-
-## Colour — one job each
-- Ink `#0B0F14` hero and primary surfaces in both themes
-- Ivory `#F4F1EA` text on ink
-- Champagne `#C8A96A` accent only: icon, ring, untested dot
-- Green only confirmed, amber only waiting/review, red only error
-- Light: `#F7F7F5` background, white surface, `#E2E5E8` hairline
-- Dark: `#070A0E` background, `#0E141B` surface, `#24303C` hairline
-No lime fills, no gradients, no glass, no identical card twins:
-hero panel, scan panel, plain hairline rows, list with dividers.
-
-## Icons
-One outlined line-icon family, 20–25dp, never filled cartoon glyphs,
-never emoji. Familiar bottom tabs: Home, Queue, Scan, History, Settings.
-
-## Radius
-8 / 12 / 16 / 24 / 32. Hero and tutorial stage 32, scan panel 24,
-rows and banners 16, chips and buttons pill/12.
-
-## States
-Empty (recent, queue, history), waiting, confirmed, unverified,
-failed, disabled-until-route-tested, and confirm-before-pay/dial
-screens are all designed, not left to defaults. Manual confirmation
-is labelled unverified, never success.
+Compose uses scaffold insets, screen scrolling, touch targets, icon descriptions, selected semantics, chart summaries and status text independent of color. History uses keyed lazy rows. Remaining work includes physical high-refresh profiling, TalkBack and large-font sweeps, tablet layouts, camera focus and torch capabilities, localization and contrast checks in optional themes. Some spacing and timing constants remain component-local.

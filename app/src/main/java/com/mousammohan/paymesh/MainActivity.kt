@@ -11,16 +11,31 @@ import com.mousammohan.paymesh.ui.PayMeshApp
 
 class MainActivity : ComponentActivity() {
     private var openIntentId by mutableStateOf<String?>(null)
+    private var shared by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        openIntentId = intent?.getStringExtra(EXTRA_INTENT_ID)
-        setContent { PayMeshApp(openIntentId) }
+        receive(intent)
+        setContent { PayMeshApp(openIntentId, shared, { openIntentId = null }) { shared = null } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openIntentId = intent.getStringExtra(EXTRA_INTENT_ID)
+        receive(intent)
+    }
+
+    private fun receive(input: Intent) {
+        // A share is untrusted text. Never open shared URIs or start a transaction.
+        if (input.action == Intent.ACTION_SEND && input.type == "text/plain") {
+            shared = runCatching {
+                input.getCharSequenceExtra(Intent.EXTRA_TEXT)?.takeIf { it.length in 1..4096 }
+                    ?.toString()?.trim()
+            }.getOrNull().orEmpty()
+            setIntent(Intent(this, MainActivity::class.java))
+        } else {
+            openIntentId = runCatching { input.getStringExtra(EXTRA_INTENT_ID) }.getOrNull()
+            if (openIntentId != null) setIntent(Intent(this, MainActivity::class.java))
+        }
     }
 
     companion object { const val EXTRA_INTENT_ID = "paymesh_intent_id" }

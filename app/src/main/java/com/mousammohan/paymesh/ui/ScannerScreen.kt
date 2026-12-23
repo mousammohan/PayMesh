@@ -1,6 +1,15 @@
 package com.mousammohan.paymesh.ui
 
 import android.Manifest
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.mousammohan.paymesh.domain.PaymentSource
+import com.mousammohan.paymesh.domain.UpiQrParser
+import com.mousammohan.paymesh.domain.QrParseResult
+import com.mousammohan.paymesh.qr.Luma
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -52,7 +62,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 @Composable
-fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
+fun ScannerScreen(onScanned: (String, PaymentSource) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var hasCamera by remember {
@@ -66,8 +76,12 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
     var cameraControl by remember { mutableStateOf<androidx.camera.core.CameraControl?>(null) }
     var delivered by remember { mutableStateOf(false) }
 
-    fun deliver(text: String) {
-        if (!delivered) { delivered = true; onScanned(text) }
+    fun deliver(text: String, source: PaymentSource) {
+        if (UpiQrParser.parse(text) !is QrParseResult.Ok) {
+            error = "Unsupported QR. Scan a valid UPI code or try the gallery."
+            return
+        }
+        if (!delivered) { delivered = true; onScanned(text, source) }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -88,7 +102,7 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
                         context.contentResolver.openInputStream(uri)?.use { QrDecoder.decodeStream(it) }
                     }.getOrNull()
                 }
-                if (text != null) deliver(text)
+                if (text != null) deliver(text, PaymentSource.QR_GALLERY)
                 else error = "No QR code found in that image. Try a clearer, closer photo."
             }
         }
@@ -97,7 +111,7 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Scan UPI QR", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = {
+            IconButton(enabled = cameraControl != null, onClick = {
                 torch = !torch
                 cameraControl?.enableTorch(torch)
             }) {
@@ -110,10 +124,21 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (hasCamera) {
                 CameraPreview(
-                    onText = ::deliver,
+                    onText = { deliver(it, PaymentSource.QR_CAMERA) },
                     onControl = { cameraControl = it },
                     onError = { error = it },
                 )
+                val running by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+                val beam = if (LocalMotion.current && running.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                    rememberInfiniteTransition(label="Camera").animateFloat(0f,1f,
+                        infiniteRepeatable(tween(1900),RepeatMode.Reverse),label="Scan line").value else .5f
+                Canvas(Modifier.fillMaxSize()) {
+                    val side = size.minDimension*.76f
+                    val start = center - Offset(side/2,side/2)
+                    drawRect(Peach,start,Size(side,side),style=Stroke(2.dp.toPx()))
+                    val line = start + Offset(0f,side*beam)
+                    drawLine(Amber,line,line+Offset(side,0f),2.dp.toPx())
+                }
             } else {
                 Text("Camera is off. Allow camera access, or pick a QR image below.")
             }
@@ -121,9 +146,9 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedButton(
             onClick = {
-                galleryLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
+                runCatching {
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }.onFailure { error = "Image picker unavailable. Try the camera or enter a UPI ID." }
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -145,46 +170,42 @@ private fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val executor = remember { Executors.newSingleThreadExecutor() }
-    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
-    AndroidView(
-        factory = { ctx ->
-            val previewView = PreviewView(ctx)
-            val providerFuture = ProcessCameraProvider.getInstance(ctx)
-            providerFuture.addListener({
-                runCatching {
-                    val provider = providerFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.setSurfaceProvider(previewView.surfaceProvider)
-                    }
-                    val analysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-                    analysis.setAnalyzer(executor) { proxy: ImageProxy ->
-                        try {
-                            val plane = proxy.planes.firstOrNull()
-                            if (plane != null) {
-                                val buffer = plane.buffer
-                                val bytes = ByteArray(buffer.remaining())
-                                buffer.get(bytes)
-                                val text = QrDecoder.decodeYuv(bytes, proxy.width, proxy.height)
-                                if (text != null) {
-                                    previewView.post { onText(text) }
-                                }
-                            }
-                        } finally {
-                            proxy.close()
-                        }
-                    }
-                    provider.unbindAll()
-                    val camera = provider.bindToLifecycle(
-                        lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis,
-                    )
-                    onControl(camera.cameraControl)
-                }.onFailure { onError("Could not start the camera. Try the gallery option.") }
-            }, ContextCompat.getMainExecutor(ctx))
-            previewView
-        },
-        modifier = Modifier.fillMaxSize(),
-    )
+    val previewView = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
+    AndroidView(factory = { previewView },modifier = Modifier.fillMaxSize())
+    DisposableEffect(lifecycleOwner, previewView) {
+        val executor = Executors.newSingleThreadExecutor()
+        val main = ContextCompat.getMainExecutor(context)
+        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        var provider: ProcessCameraProvider? = null
+        var disposed = false
+        analysis.setAnalyzer(executor) { frame ->
+            try {
+                val plane = frame.planes.firstOrNull() ?: return@setAnalyzer
+                val crop = frame.cropRect
+                val degrees = frame.imageInfo.rotationDegrees
+                val bytes = Luma.unpack(plane.buffer,plane.rowStride,plane.pixelStride,crop.left,crop.top,
+                    crop.width(),crop.height(),degrees) ?: return@setAnalyzer
+                val swap = degrees == 90 || degrees == 270
+                val text = QrDecoder.decodeYuv(bytes, if(swap) crop.height() else crop.width(),
+                    if(swap) crop.width() else crop.height())
+                if (text != null) main.execute { if (!disposed) onText(text) }
+            } finally { frame.close() }
+        }
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            if (!disposed) try {
+                val ready = future.get()
+                provider = ready
+                val camera = ready.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                onControl(camera.cameraControl)
+            } catch (_: Exception) { onError("Camera unavailable. Try a gallery image.") }
+        }, main)
+        onDispose {
+            disposed = true
+            analysis.clearAnalyzer()
+            provider?.unbind(preview,analysis)
+            executor.shutdown()
+        }
+    }
 }

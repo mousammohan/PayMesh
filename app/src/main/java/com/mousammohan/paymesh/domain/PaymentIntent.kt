@@ -1,11 +1,11 @@
 package com.mousammohan.paymesh.domain
 
 import java.util.UUID
-import kotlin.random.Random
+import java.security.SecureRandom
 
 enum class PaymentStatus {
     DRAFT, QUEUED, INITIATING, IN_PROGRESS, WAITING_CONFIRMATION,
-    CONFIRMED, FAILED, CANCELLED, NEEDS_REVIEW, UNVERIFIED
+    CONFIRMED, FAILED, CANCELLED, NEEDS_REVIEW, UNVERIFIED, MESSAGE_MATCHED
 }
 
 /** Only USSD_99 and IVR_123PAY are real rails. SMS/DIAL_STRING remain solely
@@ -28,8 +28,15 @@ data class PaymentIntent(
     val failureReason: String? = null,
     val bankReference: String? = null,
     val confirmationExcerpt: String? = null,
+    val qrReference: String = "",
+    val merchantCode: String = "",
     val manuallyConfirmed: Boolean = false,
+    // Older builds allowed pasted messages to set CONFIRMED without provenance.
+    val receivedSmsMatch: Boolean = false,
 ) {
+    val displayStatus: PaymentStatus get() =
+        if (status == PaymentStatus.CONFIRMED && (!receivedSmsMatch || manuallyConfirmed))
+            PaymentStatus.UNVERIFIED else status
     val isPending: Boolean get() = status in PENDING
     /** Pending past the confirmation window+grace: after a restart this must
      *  become NEEDS_REVIEW, never success. */
@@ -48,14 +55,15 @@ data class PaymentIntent(
     companion object {
         val PENDING = setOf(PaymentStatus.QUEUED, PaymentStatus.INITIATING,
             PaymentStatus.IN_PROGRESS, PaymentStatus.WAITING_CONFIRMATION)
-        val TERMINAL = setOf(PaymentStatus.CONFIRMED, PaymentStatus.FAILED,
+        val TERMINAL = setOf(PaymentStatus.CONFIRMED, PaymentStatus.MESSAGE_MATCHED, PaymentStatus.FAILED,
             PaymentStatus.CANCELLED, PaymentStatus.NEEDS_REVIEW, PaymentStatus.UNVERIFIED)
     }
 }
 
 object ReferenceGenerator {
     private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-    fun next(random: Random = Random.Default): String {
+    private val random = SecureRandom()
+    fun next(): String {
         val body = (1..6).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
         return "PM-$body"
     }

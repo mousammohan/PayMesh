@@ -23,10 +23,10 @@ object SimInfo {
             PackageManager.PERMISSION_GRANTED
 
     fun activeSims(context: Context): List<SimCard> {
-        if (!hasPhonePermission(context)) return emptyList()
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return emptyList()
         val manager = context.getSystemService(SubscriptionManager::class.java) ?: return emptyList()
-        val defaultVoiceId = SubscriptionManager.getDefaultVoiceSubscriptionId()
         return runCatching {
+            val defaultVoiceId = SubscriptionManager.getDefaultVoiceSubscriptionId()
             manager.activeSubscriptionInfoList.orEmpty().map { info ->
                 SimCard(
                     slot = info.simSlotIndex,
@@ -51,6 +51,9 @@ object SimInfo {
         if (!ussd && selected != null && !selected.isDefaultVoice && sims.size > 1) {
             warnings.add("Calls leave on your default voice SIM, which is not the SIM you selected. " +
                 "123PAY must be called from the number registered with your bank.")
+        }
+        if (sims.isNotEmpty() && selected == null) {
+            warnings.add("No active bank SIM selected. Check the registered SIM in the dialler.")
         }
         if (sims.isEmpty()) {
             warnings.add("SIM details unavailable. Make sure you dial from the number registered with your bank.")
