@@ -720,9 +720,9 @@ internal fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
     val name = intent.payeeName.ifBlank { intent.payee }
     val confirmedRow = intent.displayStatus == PaymentStatus.CONFIRMED
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
             .clickable { onClick() }
             .semantics { contentDescription = "$name, ${intent.amount.display()}, ${statusLabel(intent.displayStatus)}" }
             .padding(horizontal = 16.dp, vertical = 14.dp).heightIn(min = 68.dp),
@@ -730,7 +730,7 @@ internal fun PaymentRow(intent: PaymentIntent, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(46.dp).clip(CircleShape)
-            .background(if (confirmedRow) Color(0xFF14532D) else Color(0xFF80502F)),
+            .background(if (confirmedRow) Color(0xFF55B889) else Color(0xFFF7944A)),
             contentAlignment = Alignment.Center) {
             Text(name.trim().firstOrNull()?.uppercase() ?: "?",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,

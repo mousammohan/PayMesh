@@ -27,6 +27,6 @@ object IvrCallString {
         if (amount.rupees < 1 || amount.rupees > Rails.IVR_APP_CAP_RUPEES) return null
         // "," is a dialler pause (about two seconds). Two pauses before
         // the menu choice give the call time to connect and greet.
-        return "$service,,1,$recipient,,${amount.rupees}"
+        return "$service,,,1,,$recipient,,,${amount.rupees}"
     }
 }

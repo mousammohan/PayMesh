@@ -325,7 +325,7 @@ internal fun Insights(rows:List<PaymentIntent>) {
             listOf(3,6,12).forEach { n -> FilterChip(span==n,{ span=n },label={ Text("$n mo") }) }
         }
         val labels = months.map { it.format(DateTimeFormatter.ofPattern(if(span==12) "MMMMM" else "MMM")) }
-        Column(Modifier.fillMaxWidth().background(Tile,RoundedCornerShape(26.dp)).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().background(Tile,RoundedCornerShape(24.dp)).padding(18.dp)) {
             Canvas(Modifier.fillMaxWidth().height(190.dp).semantics {
                 contentDescription = months.indices.joinToString { "${months[it]} ${Money(values[it]).display()}" }
             }) {

@@ -120,7 +120,7 @@ fun ScannerScreen(onScanned: (String, PaymentSource) -> Unit, onBack: () -> Unit
             IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, contentDescription = "Close scanner") }
         }
         Text("Point the camera at a UPI QR code. PayMesh reads the payee and amount, " +
-            "then guides you into the *99# bank menu. Nothing is paid by scanning alone.")
+            "then guides you to payment. Nothing is paid by scanning alone.")
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (hasCamera) {
                 CameraPreview(
@@ -170,13 +170,13 @@ private fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
+    val previewView = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FILL_CENTER } }
     AndroidView(factory = { previewView },modifier = Modifier.fillMaxSize())
     DisposableEffect(lifecycleOwner, previewView) {
         val executor = Executors.newSingleThreadExecutor()
         val main = ContextCompat.getMainExecutor(context)
         val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-        val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        val analysis = ImageAnalysis.Builder().setTargetResolution(android.util.Size(1280, 720)).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         var provider: ProcessCameraProvider? = null
         var disposed = false
         analysis.setAnalyzer(executor) { frame ->

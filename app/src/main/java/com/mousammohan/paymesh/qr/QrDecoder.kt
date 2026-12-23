@@ -21,10 +21,26 @@ object QrDecoder {
     }
 
     @Synchronized
-    fun decodeYuv(data: ByteArray, width: Int, height: Int): String? = runCatching {
-        val source = PlanarYUVLuminanceSource(data, width, height, 0, 0, width, height, false)
-        reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
-    }.getOrNull().also { reader.reset() }
+    fun decodeYuv(data: ByteArray, width: Int, height: Int): String? {
+        // Try normal, inverted and rotated frames: camera orientation and
+        // dark QR stickers were causing missed scans on real phones.
+        val attempts = listOf(data to (width to height), invert(data) to (width to height),
+            rotate90(data, width, height) to (height to width))
+        for ((bytes, dims) in attempts) {
+            val text = runCatching {
+                val source = PlanarYUVLuminanceSource(bytes, dims.first, dims.second, 0, 0, dims.first, dims.second, false)
+                reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+            }.getOrNull().also { reader.reset() }
+            if (text != null) return text
+        }
+        return null
+    }
+    private fun invert(data: ByteArray) = ByteArray(data.size) { (255 - data[it].toInt().and(0xFF)).toByte() }
+    private fun rotate90(data: ByteArray, w: Int, h: Int): ByteArray {
+        val out = ByteArray(data.size)
+        for (y in 0 until h) for (x in 0 until w) out[x * h + (h - 1 - y)] = data[y * w + x]
+        return out
+    }
 
     @Synchronized
     fun decodeBitmap(bitmap: Bitmap): String? = runCatching {
