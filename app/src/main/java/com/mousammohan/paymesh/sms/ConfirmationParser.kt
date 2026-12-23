@@ -54,14 +54,14 @@ object ConfirmationParser {
         val amount = extractAmount(message)
         val bankRef = bankRefPattern.find(message)?.groupValues?.get(1)
 
-        if (rejectWords.any { it in text } && debitWords.none { it in text }) {
+        if (rejectWords.any { wordIn(it, text) } && debitWords.none { wordIn(it, text) }) {
             return ConfirmationResult.Unrecognised
         }
-        if (failureWords.any { it in text }) {
+        if (failureWords.any { wordIn(it, text) }) {
             return ConfirmationResult.Failure(reference, "Bank reported a failure", amount)
         }
-        val hasDebit = debitWords.any { it in text }
-        val hasCredit = creditWords.any { it in text }
+        val hasDebit = debitWords.any { wordIn(it, text) }
+        val hasCredit = creditWords.any { wordIn(it, text) }
         if (!hasDebit && hasCredit) return ConfirmationResult.IncomingOrUnrelated
         if (!hasDebit) return ConfirmationResult.Unrecognised
         if (amount == null) return ConfirmationResult.Unrecognised
@@ -87,6 +87,22 @@ object ConfirmationParser {
         result.amount?.let { append(" ").append(it.display()) }
         result.payeeName?.let { append(" to ").append(it) }
         result.bankReference?.let { append(" · Ref ").append(it) }
+    }
+
+    private fun wordIn(phrase: String, text: String): Boolean =
+        Regex("""(?<![a-z])""" + Regex.escape(phrase.trim()) + """(?![a-z])""").containsMatchIn(text)
+
+    /**
+     * Bank alerts come from DLT-style sender IDs (e.g. AD-HDFCBK, VM-SBIINB)
+     * or short codes, not from a personal 10-digit mobile number. A personal
+     * number claiming "payment successful" is treated as a spoof attempt.
+     */
+    fun isPlausibleBankSender(sender: String): Boolean {
+        val s = sender.trim()
+        if (s.isEmpty()) return false
+        val digits = s.filter { it.isDigit() }
+        if (digits.length == 10 && s.all { it.isDigit() || it == '+' || it == ' ' }) return false
+        return s.any { it.isLetter() } || digits.length in 4..6
     }
 
     fun fingerprint(sender: String, message: String): String {

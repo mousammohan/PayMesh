@@ -62,6 +62,25 @@ class ConfirmationParserTest {
         assertEquals(10000000L, (result as ConfirmationResult.Success).amount?.paise)
     }
 
+    @Test fun commaAmountAndBalanceFirst() {
+        val result = ConfirmationParser.parse(
+            "Avl Bal Rs 12,000.00. Rs 1,000.00 debited from A/c XX556 towards UPI payment")
+        assertTrue(result is ConfirmationResult.Success)
+        assertEquals(100000L, (result as ConfirmationResult.Success).amount?.paise)
+    }
+
+    @Test fun senderPlausibility() {
+        assertEquals(true, ConfirmationParser.isPlausibleBankSender("AD-HDFCBK"))
+        assertEquals(true, ConfirmationParser.isPlausibleBankSender("VM-SBIINB"))
+        assertEquals(false, ConfirmationParser.isPlausibleBankSender("9876543210"))
+        assertEquals(false, ConfirmationParser.isPlausibleBankSender(""))
+    }
+
+    @Test fun paidInsideOtherWordDoesNotConfirm() {
+        assertEquals(ConfirmationResult.Unrecognised,
+            ConfirmationParser.parse("Your prepaid recharge of Rs 239 is active"))
+    }
+
     @Test fun failurePayeeNotAbsorbed() {
         val result = ConfirmationParser.parse("Rs 200 paid to Kirana Store has failed")
         assertTrue(result is ConfirmationResult.Failure)

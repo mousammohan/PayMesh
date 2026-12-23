@@ -8,9 +8,13 @@ package com.mousammohan.paymesh.domain
 object Rails {
     const val USSD_CODE = "*99#"
     const val USSD_LIMIT_RUPEES = 5_000L
+    // Widely listed 123PAY IVR numbers; some banks list their own. The user
+    // can change the number in Settings and should verify it with their bank.
     val IVR_NUMBERS = listOf("08045163666", "08045163581", "6366200200")
+    const val CHARGES_NOTE = "Bank/telecom charges may apply on *99# or IVR calls. Check with your bank."
+    const val IVR_VERIFY_NOTE = "IVR numbers can differ by bank. Verify the number with your bank if the call does not connect."
     const val IVR_LIMIT_RUPEES = 10_000L
-    /** Conservative in-app cap for the phone-number route. */
+    /** PayMesh safety cap, below the official ₹10,000 123PAY limit. Not the rail limit. */
     const val IVR_APP_CAP_RUPEES = 4_999L
     const val CONFIRMATION_WINDOW_MILLIS = 10 * 60 * 1000L
     const val CONFIRMATION_GRACE_MILLIS = 30 * 1000L

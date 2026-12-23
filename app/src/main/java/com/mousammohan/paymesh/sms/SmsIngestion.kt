@@ -15,6 +15,7 @@ object SmsIngestion {
 
     suspend fun ingest(context: Context, sender: String, body: String): Boolean {
         val repo = PayMeshRepository(context)
+        if (!ConfirmationParser.isPlausibleBankSender(sender)) return false
         val windowId = repo.smsWindowIntentId() ?: return false
         if (!repo.claimSms(ConfirmationParser.fingerprint(sender, body))) return false
         val intent = repo.currentIntents().firstOrNull { it.id == windowId } ?: return false
