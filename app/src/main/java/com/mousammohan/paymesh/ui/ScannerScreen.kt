@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FlashOff
+import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,9 +101,9 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
                 torch = !torch
                 cameraControl?.enableTorch(torch)
             }) {
-                Icon(if (torch) Icons.Filled.FlashOn else Icons.Filled.FlashOff, contentDescription = "Torch")
+                Icon(if (torch) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff, contentDescription = "Torch")
             }
-            IconButton(onClick = onBack) { Icon(Icons.Filled.Close, contentDescription = "Close scanner") }
+            IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, contentDescription = "Close scanner") }
         }
         Text("Point the camera at a UPI QR code. PayMesh reads the payee and amount, " +
             "then guides you into the *99# bank menu. Nothing is paid by scanning alone.")
@@ -127,7 +127,7 @@ fun ScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
             Text("  Pick QR from gallery")
         }
         if (!hasCamera) {

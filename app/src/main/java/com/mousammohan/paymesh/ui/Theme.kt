@@ -23,12 +23,23 @@ import com.mousammohan.paymesh.data.AppSettings
 import com.mousammohan.paymesh.data.ThemeMode
 import com.mousammohan.paymesh.domain.PaymentStatus
 
+// Ink / ivory / champagne. One restrained accent, never a cartoon fill.
+object PayMeshInk {
+    val ink = Color(0xFF0B0F14)
+    val inkSoft = Color(0xFF141B23)
+    val ivory = Color(0xFFF4F1EA)
+    val champagne = Color(0xFFC8A96A)
+    val champagneDark = Color(0xFF8A6D3B)
+    val mutedOnInk = Color(0xFF9AA7B4)
+    val hairlineOnInk = Color(0xFF26313D)
+}
+
 private fun accentColour(accent: Accent, dark: Boolean): Color = when (accent) {
-    Accent.TEAL -> if (dark) Color(0xFF4FD1C5) else Color(0xFF0B6E63)
-    Accent.BLUE -> if (dark) Color(0xFF8AB4F8) else Color(0xFF1A56C4)
-    Accent.VIOLET -> if (dark) Color(0xFFC4A7F5) else Color(0xFF5B3FA8)
-    Accent.AMBER -> if (dark) Color(0xFFFFC46B) else Color(0xFF9A5B00)
-    Accent.MONO -> if (dark) Color(0xFFE8E8E8) else Color(0xFF222222)
+    Accent.TEAL -> if (dark) Color(0xFF8FD8C7) else Color(0xFF0E5A4C)
+    Accent.BLUE -> if (dark) Color(0xFFA9C3E8) else Color(0xFF24466E)
+    Accent.VIOLET -> if (dark) Color(0xFFC9BCE0) else Color(0xFF4B3A63)
+    Accent.AMBER -> if (dark) Color(0xFFD9BC85) else Color(0xFF7A5A24)
+    Accent.MONO -> if (dark) Color(0xFFF4F1EA) else Color(0xFF0B0F14)
 }
 
 @Composable
@@ -44,53 +55,64 @@ fun PayMeshTheme(settings: AppSettings, content: @Composable () -> Unit) {
     } else if (dark) {
         darkColorScheme(
             primary = accentColour(settings.accent, true),
-            onPrimary = Color(0xFF06231E),
-            primaryContainer = Color(0xFF17453C), onPrimaryContainer = Color(0xFFC6F16D),
-            tertiaryContainer = Color(0xFF4A3510), onTertiaryContainer = Color(0xFFFFDFA8),
-            background = Color(0xFF0A100E), onBackground = Color(0xFFE6EFEA),
-            surface = Color(0xFF121B18), onSurface = Color(0xFFE6EFEA),
-            surfaceVariant = Color(0xFF1C2925), onSurfaceVariant = Color(0xFFB9CFC6),
-            outline = Color(0xFF5E756C), outlineVariant = Color(0xFF2A3A35),
-            error = Color(0xFFFFB4A8),
+            onPrimary = Color(0xFF0B0F14),
+            primaryContainer = Color(0xFF1B2631), onPrimaryContainer = Color(0xFFF4F1EA),
+            secondary = PayMeshInk.champagne, onSecondary = Color(0xFF0B0F14),
+            secondaryContainer = Color(0xFF2A2417), onSecondaryContainer = Color(0xFFE8D9B8),
+            tertiaryContainer = Color(0xFF33270F), onTertiaryContainer = Color(0xFFF0DDB2),
+            background = Color(0xFF070A0E), onBackground = Color(0xFFF2F0E9),
+            surface = Color(0xFF0E141B), onSurface = Color(0xFFF2F0E9),
+            surfaceVariant = Color(0xFF161F28), onSurfaceVariant = Color(0xFFA7B3BF),
+            surfaceContainerLowest = Color(0xFF070A0E), surfaceContainerLow = Color(0xFF0E141B),
+            surfaceContainer = Color(0xFF131C25), surfaceContainerHigh = Color(0xFF1A2530),
+            surfaceContainerHighest = Color(0xFF212E3A),
+            outline = Color(0xFF5B6B78), outlineVariant = Color(0xFF24303C),
+            error = Color(0xFFF2B8B5),
         )
     } else {
         lightColorScheme(
             primary = accentColour(settings.accent, false),
-            onPrimary = Color.White,
-            primaryContainer = Color(0xFFD9EDE4), onPrimaryContainer = Color(0xFF0C2B26),
-            tertiaryContainer = Color(0xFFFFEBC2), onTertiaryContainer = Color(0xFF4A3510),
-            background = Color(0xFFF2F5F1), onBackground = Color(0xFF14201C),
-            surface = Color.White, onSurface = Color(0xFF14201C),
-            surfaceVariant = Color(0xFFE4ECE6), onSurfaceVariant = Color(0xFF44564F),
-            outline = Color(0xFF71857C), outlineVariant = Color(0xFFD2DDD6),
+            onPrimary = Color(0xFFF8F6F0),
+            primaryContainer = Color(0xFFE7E2D6), onPrimaryContainer = Color(0xFF141B23),
+            secondary = PayMeshInk.champagneDark, onSecondary = Color.White,
+            secondaryContainer = Color(0xFFF0E6D2), onSecondaryContainer = Color(0xFF4A3A1C),
+            tertiaryContainer = Color(0xFFF5EAD2), onTertiaryContainer = Color(0xFF4A3510),
+            background = Color(0xFFF7F7F5), onBackground = Color(0xFF0E141B),
+            surface = Color.White, onSurface = Color(0xFF0E141B),
+            surfaceVariant = Color(0xFFEEF0F2), onSurfaceVariant = Color(0xFF5A6672),
+            surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFBFBF9),
+            surfaceContainer = Color(0xFFF3F4F2), surfaceContainerHigh = Color(0xFFEBEDEA),
+            surfaceContainerHighest = Color(0xFFE3E6E2),
+            outline = Color(0xFF8A949E), outlineVariant = Color(0xFFE2E5E8),
             error = Color(0xFFB3261E),
         )
     }
     MaterialTheme(
         colorScheme = scheme,
         typography = Typography(
-            displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
-                fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
-            headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
-                fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp),
-            headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
-                fontSize = 24.sp, lineHeight = 30.sp),
-            titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
-                fontSize = 21.sp, lineHeight = 27.sp),
+            displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium,
+                fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-1.2).sp,
+                fontFeatureSettings = "tnum"),
+            headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+                fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.7).sp),
+            titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp),
             titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp, lineHeight = 22.sp),
+                fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.1).sp),
             bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 24.sp),
             bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 22.sp),
             bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 19.sp),
             labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp, lineHeight = 20.sp),
+            labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium,
+                fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
         ),
         shapes = Shapes(
             extraSmall = RoundedCornerShape(8.dp),
             small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(18.dp),
+            medium = RoundedCornerShape(16.dp),
             large = RoundedCornerShape(24.dp),
-            extraLarge = RoundedCornerShape(28.dp),
+            extraLarge = RoundedCornerShape(32.dp),
         ),
         content = content,
     )
@@ -98,7 +120,7 @@ fun PayMeshTheme(settings: AppSettings, content: @Composable () -> Unit) {
 
 @Composable
 fun statusColour(status: PaymentStatus): Color = when (status) {
-    PaymentStatus.CONFIRMED -> Color(0xFF1B7A43)
+    PaymentStatus.CONFIRMED -> Color(0xFF1E7A4F)
     PaymentStatus.FAILED, PaymentStatus.CANCELLED -> MaterialTheme.colorScheme.error
     PaymentStatus.NEEDS_REVIEW, PaymentStatus.UNVERIFIED -> Color(0xFF9A5B00)
     else -> MaterialTheme.colorScheme.primary
