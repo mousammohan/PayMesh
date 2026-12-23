@@ -8,12 +8,26 @@ import android.net.Uri
 import android.os.PersistableBundle
 import com.mousammohan.paymesh.domain.Rails
 
-/** Opens the system dialler / messaging app. The user always confirms there. */
+/** Direct bank-session handoff. With CALL_PHONE granted, Continue dials
+ *  straight into the system USSD dialog / in-call screen — no dialler app
+ *  opens and there is no extra call tap. The USSD/PIN screen itself is
+ *  Android/bank-owned and cannot be embedded in PayMesh; the guide
+ *  overlay floats over it. Without permission we fall back to the
+ *  prefilled dialler. */
 object Dialer {
 
-    fun dialUssd(context: Context, code: String = Rails.USSD_CODE): Boolean = dial(context, code)
+    fun dialUssd(context: Context, code: String = Rails.USSD_CODE): Boolean = dialDirect(context, code)
 
-    fun dialIvr(context: Context, number: String): Boolean = dial(context, number)
+    fun dialIvr(context: Context, number: String): Boolean = dialDirect(context, number)
+
+    fun hasCallPermission(context: Context): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** One-action: direct call/USSD, no visible dialler. Fallback only
+     *  when CALL_PHONE is not granted. */
+    fun dialDirect(context: Context, number: String): Boolean =
+        if (hasCallPermission(context)) call(context, number) else dial(context, number)
 
     fun dial(context: Context, number: String): Boolean {
         val uri = Uri.parse("tel:" + Uri.encode(number))

@@ -72,6 +72,28 @@ object Rails {
         return "$prefix*$mobile*${amount.rupees}#"
     }
 
+    /**
+     * Prefilled *99# send-money codes. Banks that reject the long code fall
+     * back to plain *99# from the waiting screen; nothing is blocked.
+     * Remark is always "1" (skip); the note never enters the dial string.
+     */
+    // No remark segment: SBI/Airtel real-device test showed "system
+    // error" with a trailing *1 remark; NPCI shortcut ends at amount.
+    fun prefilledMobileShortcut(mobile: String, amount: Money): String? {
+        val number = normaliseIndianMobile(mobile) ?: return null
+        if (!amount.isWholeRupees || checkAmount(amount, HandoffChannel.USSD_99) !is AmountCheck.Ok) return null
+        return "*99*1*1*$number*${amount.rupees}#"
+    }
+
+    fun prefilledUpiShortcut(vpa: String, amount: Money): String? {
+        val id = vpa.trim()
+        if (!UpiQrParser.isValidVpa(id)) return null
+        if (checkAmount(amount, HandoffChannel.USSD_99) !is AmountCheck.Ok) return null
+        val amt = if (amount.isWholeRupees) amount.rupees.toString()
+            else "${amount.rupees}.${amount.remainderPaise.toString().padStart(2, '0')}"
+        return "*99*1*3*$id*$amt#"
+    }
+
     fun ussdGuideSteps(payeeLabel: String, amount: Money): List<String> = listOf(
         "Dial *99# from your bank-registered SIM",
         if ('@' in payeeLabel) "Choose Send Money, then UPI ID" else "Choose Send Money, then Mobile number",

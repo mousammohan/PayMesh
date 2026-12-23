@@ -268,8 +268,8 @@ internal fun Dashboard(settings: AppSettings, rows: List<PaymentIntent>, navigat
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
                     Action(Icons.Outlined.QrCodeScanner,"Scan QR",!phone) { navigate(Screen.SCAN) }
                     Action(Icons.Outlined.Phone,"Phone",phone) { navigate(Screen.PAY_CONTACT) }
+                    Action(Icons.Outlined.Dialpad,"Dialpad") { navigate(Screen.DIALPAD) }
                     Action(Icons.Outlined.AccountBalance,"Balance") { navigate(Screen.BANK) }
-                    Action(Icons.Outlined.History,"History") { navigate(Screen.HISTORY) }
                 }
                 OutlinedButton(onClick={ if(phone) navigate(Screen.PAY_CONTACT) else typeId=true },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
                     Text(if(phone) "Enter number or choose contact" else "Enter a UPI ID")

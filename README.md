@@ -40,6 +40,7 @@ history stays encrypted on your phone.
 
 ## Features
 
+- Inbuilt dialpad: enter mobile number or UPI ID + amount, quick *99# / 123PAY / balance / statement keys, prefilled bank routes
 - QR scan (camera or gallery), enter UPI ID, pay phone number or contact
 - QR Pay / Phone Pay routes: `*99#` USSD menu and 123PAY voice call
   (Jio users: use the 123PAY route — `*99#` does not work on Jio)
@@ -84,6 +85,18 @@ attachments:
 
 Keep Play Protect enabled. There is no Google approval or guarantee
 against install warnings for test builds.
+
+## In-app flow (honest limit)
+
+Continue dials directly into the bank session (CALL_PHONE permission):
+no dialler app opens and there is no extra call tap. The USSD menu /
+123PAY call screen and PIN entry are Android/bank-owned — Android does
+not let any app embed them, and PayMesh must never see your PIN. The
+guide overlay floats over that screen. Making PayMesh the default
+dialer (InCallService) could restyle the call screen only after the
+user replaces their phone app; it still could not embed USSD/PIN, so
+it is not used. Without CALL_PHONE, Continue falls back to the
+prefilled dialler.
 
 ## Safety rules
 

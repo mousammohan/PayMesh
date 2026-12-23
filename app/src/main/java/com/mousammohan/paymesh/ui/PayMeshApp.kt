@@ -132,6 +132,7 @@ import com.mousammohan.paymesh.data.AppSettings
 import com.mousammohan.paymesh.data.PayMeshRepository
 import com.mousammohan.paymesh.data.ThemeMode
 import com.mousammohan.paymesh.domain.HandoffChannel
+import com.mousammohan.paymesh.domain.IvrCallString
 import com.mousammohan.paymesh.domain.Money
 import com.mousammohan.paymesh.domain.PaymentIntent
 import com.mousammohan.paymesh.domain.PaymentSource
@@ -156,7 +157,7 @@ import java.util.Locale
 
 internal enum class Screen {
     INSIGHTS, ALERTS, BANK, HELP,
-    ONBOARDING, SETUP, TEST_ROUTES, HOME, SCAN, PAY_QR, PAY_CONTACT,
+    ONBOARDING, SETUP, TEST_ROUTES, HOME, SCAN, PAY_QR, PAY_CONTACT, DIALPAD,
     QUEUE, HISTORY, SETTINGS, PRIVACY, DETAIL, WAITING,
 }
 
@@ -273,7 +274,7 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
                         steps.joinToString("\n") { "• $it" }, row.id, settings.lowerCallVolume)
                 }
                 val opened = if (ussd) Dialer.dialUssd(context, offer.second ?: settings.ussdCode)
-                    else Dialer.dialIvr(context, settings.ivrNumber)
+                    else Dialer.dialIvr(context, offer.second ?: settings.ivrNumber)
                 repo.handoff(row.id, opened, BuildConfig.AUTO_SMS)
                 if (!opened) {
                     GuideOverlayService.stop(context)
@@ -288,6 +289,14 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
                 starting = false
             }
         }
+    }
+
+    // Dialpad one-action path: the dialpad display itself is the
+    // payee/amount confirmation, so no second review tap. The app
+    // prefills and dials; the user only checks the bank-shown name
+    // and enters the PIN in the bank session.
+    fun startPaymentDirect(intent: PaymentIntent, shortcut: String? = null) {
+        if (!starting && proposal == null) submit(intent to shortcut)
     }
 
     LaunchedEffect(openIntentId) {
@@ -407,6 +416,13 @@ private fun PayMeshContent(repo: PayMeshRepository, initial: AppSettings, openIn
                             },
                             onBack = { screen = Screen.HOME })
                     } ?: run { screen = Screen.HOME }
+                    Screen.DIALPAD -> DialpadScreen(settings,
+                        onPay = { target, amount, channel, shortcut ->
+                            startPaymentDirect(PaymentIntent(
+                                payee = target, amount = amount,
+                                channel = channel, source = PaymentSource.MANUAL,
+                            ), shortcut)
+                        })
                     Screen.PAY_CONTACT -> PayContactScreen(settings,
                         onPay = { mobile, name, amount, note, channel, shortcut ->
                             startPayment(PaymentIntent(
@@ -454,6 +470,7 @@ private fun titleFor(screen: Screen): String = when (screen) {
     Screen.BANK -> "Bank services"
     Screen.ALERTS -> "Notifications"
     Screen.HOME -> "PayMesh"
+    Screen.DIALPAD -> "Dialpad"
     Screen.SETUP -> "Set up PayMesh"
     Screen.TEST_ROUTES -> "Test payment routes"
     Screen.PAY_QR -> "Pay by QR"
@@ -1017,6 +1034,27 @@ private fun WaitingScreen(
                                     "or paste the bank message below when it arrives.", Icons.Outlined.Warning)
                             Button(onClick = { smsPermission.launch(Manifest.permission.RECEIVE_SMS) },
                                 modifier = Modifier.fillMaxWidth()) { Text("Allow SMS access") }
+                        }
+                        if (intent.channel == HandoffChannel.USSD_99) {
+                            var fallbackUsed by remember(intent.id) { mutableStateOf(false) }
+                            InfoCard("*99# showed system error?",
+                                "Do not keep retrying *99#. First check no debit SMS arrived. " +
+                                "Try plain *99# once, or switch to the 123PAY voice route — it works on Airtel/SBI " +
+                                "when USSD fails. If your UPI PIN was rejected, do not guess it again: " +
+                                "123PAY uses the same UPI PIN, reset it in your bank app first.",
+                                Icons.Outlined.Warning)
+                            Button(onClick = {
+                                fallbackUsed = true
+                                val ivr = IvrCallString.build(settings.ivrNumber, intent.payee, intent.amount)
+                                Dialer.dialIvr(context, ivr ?: settings.ivrNumber)
+                            }, enabled = !fallbackUsed, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (fallbackUsed) "123PAY opened — finish that call" else "Use 123PAY instead (recommended)")
+                            }
+                            OutlinedButton(onClick = {
+                                fallbackUsed = true; Dialer.dialUssd(context, "*99#")
+                            }, enabled = !fallbackUsed, modifier = Modifier.fillMaxWidth()) {
+                                Text("Try plain *99# once")
+                            }
                         }
                         OutlinedButton(onClick = { retry = true }, modifier = Modifier.fillMaxWidth()) { Text("Open dialler again") }
                         if (retryError) Text("Dialler unavailable. No new session opened.")
