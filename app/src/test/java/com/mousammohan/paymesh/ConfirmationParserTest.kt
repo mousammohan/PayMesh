@@ -1,0 +1,69 @@
+package com.mousammohan.paymesh
+
+import com.mousammohan.paymesh.sms.ConfirmationParser
+import com.mousammohan.paymesh.sms.ConfirmationResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConfirmationParserTest {
+
+    @Test fun successWithReferenceAndAmount() {
+        val result = ConfirmationParser.parse("Payment successful. Rs 250.50 paid. Ref PM-7K2QX9")
+        assertTrue(result is ConfirmationResult.Success)
+        result as ConfirmationResult.Success
+        assertEquals("PM-7K2QX9", result.reference)
+        assertEquals(25050L, result.amount?.paise)
+    }
+
+    @Test fun unsuccessfulIsFailureNotSuccess() {
+        val result = ConfirmationParser.parse("Payment unsuccessful, please retry. PM-7K2QX9")
+        assertTrue(result is ConfirmationResult.Failure)
+    }
+
+    @Test fun otpIsUnrecognised() {
+        assertEquals(ConfirmationResult.Unrecognised,
+            ConfirmationParser.parse("Your OTP is 123456 for Rs 500 payment"))
+    }
+
+    @Test fun promoWithAmountIsNotConfirmation() {
+        assertEquals(ConfirmationResult.Unrecognised,
+            ConfirmationParser.parse("Congratulations! Win Rs 500 cashback offer. Apply now"))
+    }
+
+    @Test fun amountAloneIsNotConfirmation() {
+        assertEquals(ConfirmationResult.Unrecognised,
+            ConfirmationParser.parse("Your account balance is Rs 500.00"))
+    }
+
+    @Test fun debitFirstWhenBothSidesNarrated() {
+        val result = ConfirmationParser.parse(
+            "A/c XX556 debited for Rs 500.00; KIRANA STORE credited. UTR 123456789012")
+        assertTrue(result is ConfirmationResult.Success)
+        assertEquals(50000L, (result as ConfirmationResult.Success).amount?.paise)
+        assertEquals("123456789012", result.bankReference)
+    }
+
+    @Test fun incomingCreditIsNotOutgoingSuccess() {
+        assertEquals(ConfirmationResult.IncomingOrUnrelated,
+            ConfirmationParser.parse("Rs 500 credited to your account from salary"))
+    }
+
+    @Test fun balanceFigureSkippedForTransactionAmount() {
+        val result = ConfirmationParser.parse(
+            "Rs 250 debited from A/c XX123. Avl Bal Rs 9,999.00")
+        assertTrue(result is ConfirmationResult.Success)
+        assertEquals(25000L, (result as ConfirmationResult.Success).amount?.paise)
+    }
+
+    @Test fun indianGroupedAmount() {
+        val result = ConfirmationParser.parse("Rs.1,00,000 debited towards payment")
+        assertTrue(result is ConfirmationResult.Success)
+        assertEquals(10000000L, (result as ConfirmationResult.Success).amount?.paise)
+    }
+
+    @Test fun failurePayeeNotAbsorbed() {
+        val result = ConfirmationParser.parse("Rs 200 paid to Kirana Store has failed")
+        assertTrue(result is ConfirmationResult.Failure)
+    }
+}
