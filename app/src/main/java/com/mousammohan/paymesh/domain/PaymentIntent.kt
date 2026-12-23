@@ -1,0 +1,56 @@
+package com.mousammohan.paymesh.domain
+
+import java.util.UUID
+import kotlin.random.Random
+
+enum class PaymentStatus {
+    DRAFT, QUEUED, INITIATING, IN_PROGRESS, WAITING_CONFIRMATION,
+    CONFIRMED, FAILED, CANCELLED, NEEDS_REVIEW, UNVERIFIED
+}
+
+enum class HandoffChannel { SMS, DIAL_STRING, USSD_99, IVR_123PAY }
+enum class PaymentSource { MANUAL, QR_CAMERA, QR_GALLERY, CONTACT }
+
+data class PaymentIntent(
+    val id: String = UUID.randomUUID().toString(),
+    val reference: String = ReferenceGenerator.next(),
+    val payee: String,
+    val payeeName: String = "",
+    val amount: Money,
+    val note: String = "",
+    val channel: HandoffChannel = HandoffChannel.IVR_123PAY,
+    val source: PaymentSource = PaymentSource.MANUAL,
+    val status: PaymentStatus = PaymentStatus.DRAFT,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = createdAtMillis,
+    val failureReason: String? = null,
+    val bankReference: String? = null,
+    val confirmationExcerpt: String? = null,
+    val manuallyConfirmed: Boolean = false,
+) {
+    val isPending: Boolean get() = status in PENDING
+    val isTerminal: Boolean get() = status in TERMINAL
+    fun withStatus(s: PaymentStatus, reason: String? = failureReason): PaymentIntent =
+        copy(status = s, failureReason = reason, updatedAtMillis = System.currentTimeMillis())
+    fun queued() = withStatus(PaymentStatus.QUEUED)
+    fun handedOff() = withStatus(PaymentStatus.WAITING_CONFIRMATION)
+    fun confirmed(bankRef: String? = bankReference, excerpt: String? = confirmationExcerpt) =
+        copy(status = PaymentStatus.CONFIRMED, bankReference = bankRef,
+            confirmationExcerpt = excerpt, updatedAtMillis = System.currentTimeMillis())
+    fun failed(reason: String) = withStatus(PaymentStatus.FAILED, reason)
+    fun cancelled() = withStatus(PaymentStatus.CANCELLED)
+    companion object {
+        val PENDING = setOf(PaymentStatus.QUEUED, PaymentStatus.INITIATING,
+            PaymentStatus.IN_PROGRESS, PaymentStatus.WAITING_CONFIRMATION)
+        val TERMINAL = setOf(PaymentStatus.CONFIRMED, PaymentStatus.FAILED,
+            PaymentStatus.CANCELLED, PaymentStatus.NEEDS_REVIEW, PaymentStatus.UNVERIFIED)
+    }
+}
+
+object ReferenceGenerator {
+    private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    fun next(random: Random = Random.Default): String {
+        val body = (1..6).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+        return "PM-$body"
+    }
+}

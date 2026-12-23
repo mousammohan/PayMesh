@@ -1,0 +1,71 @@
+package com.mousammohan.paymesh.domain
+
+/**
+ * The two public offline UPI rails PayMesh guides the user into.
+ * PayMesh never moves money: the bank's USSD/IVR session does, and the
+ * UPI PIN is entered only inside that session.
+ */
+object Rails {
+    const val USSD_CODE = "*99#"
+    const val USSD_LIMIT_RUPEES = 5_000L
+    val IVR_NUMBERS = listOf("08045163666", "08045163581", "6366200200")
+    const val IVR_LIMIT_RUPEES = 10_000L
+    /** Conservative in-app cap for the phone-number route. */
+    const val IVR_APP_CAP_RUPEES = 4_999L
+    const val CONFIRMATION_WINDOW_MILLIS = 10 * 60 * 1000L
+    const val CONFIRMATION_GRACE_MILLIS = 30 * 1000L
+
+    fun isJioCarrier(carrierName: String?): Boolean =
+        carrierName?.contains("jio", ignoreCase = true) == true
+
+    /** Normalises an Indian mobile number to 10 digits, or null. */
+    fun normaliseIndianMobile(raw: String): String? {
+        var digits = raw.filter { it.isDigit() }
+        if (digits.length == 12 && digits.startsWith("91")) digits = digits.drop(2)
+        if (digits.length == 11 && digits.startsWith("0")) digits = digits.drop(1)
+        if (digits.length != 10) return null
+        if (digits.first() !in '6'..'9') return null
+        return digits
+    }
+
+    sealed interface AmountCheck {
+        data object Ok : AmountCheck
+        data class Error(val message: String) : AmountCheck
+    }
+
+    fun checkAmount(amount: Money?, channel: HandoffChannel): AmountCheck {
+        if (amount == null || amount.paise <= 0) return AmountCheck.Error("Enter an amount above ₹0")
+        return when (channel) {
+            HandoffChannel.IVR_123PAY -> when {
+                !amount.isWholeRupees -> AmountCheck.Error("123PAY takes whole rupees only")
+                amount.rupees > IVR_APP_CAP_RUPEES ->
+                    AmountCheck.Error("Keep 123PAY payments at ₹4,999 or below in PayMesh")
+                else -> AmountCheck.Ok
+            }
+            HandoffChannel.USSD_99 -> when {
+                amount.rupees > USSD_LIMIT_RUPEES || (amount.rupees == USSD_LIMIT_RUPEES && !amount.isWholeRupees) ->
+                    AmountCheck.Error("*99# limit is ₹5,000 per payment")
+                else -> AmountCheck.Ok
+            }
+            else -> AmountCheck.Ok
+        }
+    }
+
+    fun ussdGuideSteps(payeeLabel: String, amount: Money): List<String> = listOf(
+        "Dial *99# from your bank-registered SIM",
+        "Choose Send Money, then UPI ID",
+        "Enter $payeeLabel exactly as shown",
+        "Enter ${amount.display()} and check the name the bank shows",
+        "Enter your UPI PIN in the bank menu only",
+        "Wait for the bank SMS before paying again",
+    )
+
+    fun ivrGuideSteps(mobile: String, amount: Money): List<String> = listOf(
+        "Call the 123PAY number from your bank-registered SIM",
+        "Choose money transfer and confirm your bank",
+        "Enter the recipient mobile number $mobile",
+        "Confirm the recipient name the voice announces",
+        "Enter ${amount.display()}",
+        "Enter your UPI PIN on the call only, then wait for the bank SMS",
+    )
+}
