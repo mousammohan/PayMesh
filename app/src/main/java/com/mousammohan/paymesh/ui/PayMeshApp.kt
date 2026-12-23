@@ -1145,7 +1145,7 @@ private fun SettingsScreen(
             Manifest.permission.READ_CONTACTS to "Contacts · choose a recipient",
             Manifest.permission.RECEIVE_SMS to "SMS · hear bank confirmations",
             Manifest.permission.READ_PHONE_STATE to "Phone · SIM and call state",
-            Manifest.permission.CALL_PHONE to "Call · end-call button in guide",
+            Manifest.permission.ANSWER_PHONE_CALLS to "Calls · end-call button in guide",
         ).forEach { (permission, label) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f))

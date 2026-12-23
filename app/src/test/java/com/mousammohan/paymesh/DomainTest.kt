@@ -29,9 +29,9 @@ class DomainTest {
         assertEquals(QrParseResult.Reason.NO_PAYEE,
             (UpiQrParser.parse("upi://pay?am=10") as QrParseResult.Error).reason)
         assertEquals(QrParseResult.Reason.INVALID_AMOUNT,
-            (UpiQrParser.parse("upi://pay?pa=a@okbank&am=abc") as QrParseResult.Error).reason)
+            (UpiQrParser.parse("upi://pay?pa=ab@okbank&am=abc") as QrParseResult.Error).reason)
         assertEquals(QrParseResult.Reason.UNSUPPORTED_CURRENCY,
-            (UpiQrParser.parse("upi://pay?pa=a@okbank&cu=USD") as QrParseResult.Error).reason)
+            (UpiQrParser.parse("upi://pay?pa=ab@okbank&cu=USD") as QrParseResult.Error).reason)
     }
     @Test fun dynamicQrAndCardQr() {
         val r = UpiQrParser.parse("upi://pay?pa=shop@okbank&pn=Shop&am=199&tr=BILL123&mc=5411")

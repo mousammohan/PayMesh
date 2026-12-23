@@ -59,6 +59,9 @@ object ConfirmationParser {
         val amount = extractAmount(message)
         val bankRef = bankRefPattern.find(message)?.groupValues?.get(1)
 
+        val futurePhrases = listOf("will be debited", "will be deducted", "mandate",
+            "bill due", "payment due", "emi due", "minimum amount due")
+        if (futurePhrases.any { wordIn(it, text) }) return ConfirmationResult.Unrecognised
         if (rejectWords.any { wordIn(it, text) } && debitWords.none { wordIn(it, text) }) {
             return ConfirmationResult.Unrecognised
         }
@@ -78,7 +81,8 @@ object ConfirmationParser {
     /** First amount that is not a balance figure. */
     fun extractAmount(message: String): Money? {
         for (match in amountPattern.findAll(message)) {
-            val before = message.substring(maxOf(0, match.range.first - 24), match.range.first).lowercase()
+            val rawBefore = message.substring(maxOf(0, match.range.first - 24), match.range.first)
+            val before = rawBefore.substringAfterLast('.').lowercase()
             if ("bal" in before || "balance" in before || "avl" in before) continue
             val parsed = Money.parse(match.groupValues[1].replace(",", ""))
             if (parsed != null && parsed.paise > 0) return parsed
