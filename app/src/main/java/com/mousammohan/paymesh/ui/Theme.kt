@@ -44,27 +44,53 @@ fun PayMeshTheme(settings: AppSettings, content: @Composable () -> Unit) {
     } else if (dark) {
         darkColorScheme(
             primary = accentColour(settings.accent, true),
-            background = Color(0xFF0E1514), surface = Color(0xFF16201E),
-            surfaceVariant = Color(0xFF1E2B28),
+            onPrimary = Color(0xFF06231E),
+            primaryContainer = Color(0xFF17453C), onPrimaryContainer = Color(0xFFC6F16D),
+            tertiaryContainer = Color(0xFF4A3510), onTertiaryContainer = Color(0xFFFFDFA8),
+            background = Color(0xFF0A100E), onBackground = Color(0xFFE6EFEA),
+            surface = Color(0xFF121B18), onSurface = Color(0xFFE6EFEA),
+            surfaceVariant = Color(0xFF1C2925), onSurfaceVariant = Color(0xFFB9CFC6),
+            outline = Color(0xFF5E756C), outlineVariant = Color(0xFF2A3A35),
+            error = Color(0xFFFFB4A8),
         )
     } else {
         lightColorScheme(
             primary = accentColour(settings.accent, false),
-            background = Color(0xFFF6F8F7), surface = Color.White,
-            surfaceVariant = Color(0xFFE7EFEC),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFD9EDE4), onPrimaryContainer = Color(0xFF0C2B26),
+            tertiaryContainer = Color(0xFFFFEBC2), onTertiaryContainer = Color(0xFF4A3510),
+            background = Color(0xFFF2F5F1), onBackground = Color(0xFF14201C),
+            surface = Color.White, onSurface = Color(0xFF14201C),
+            surfaceVariant = Color(0xFFE4ECE6), onSurfaceVariant = Color(0xFF44564F),
+            outline = Color(0xFF71857C), outlineVariant = Color(0xFFD2DDD6),
+            error = Color(0xFFB3261E),
         )
     }
     MaterialTheme(
         colorScheme = scheme,
         typography = Typography(
-            headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 28.sp),
-            titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 21.sp),
-            titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+            displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
+                fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
+            headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
+                fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp),
+            headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
+                fontSize = 24.sp, lineHeight = 30.sp),
+            titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
+                fontSize = 21.sp, lineHeight = 27.sp),
+            titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp, lineHeight = 22.sp),
+            bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 24.sp),
+            bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 22.sp),
+            bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 19.sp),
+            labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp, lineHeight = 20.sp),
         ),
         shapes = Shapes(
-            small = RoundedCornerShape(10.dp),
-            medium = RoundedCornerShape(16.dp),
-            large = RoundedCornerShape(22.dp),
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(28.dp),
         ),
         content = content,
     )
