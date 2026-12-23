@@ -1,0 +1,48 @@
+package com.mousammohan.paymesh.qr
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import java.io.InputStream
+
+/** One ZXing decode path shared by the live camera and gallery images. */
+object QrDecoder {
+    private val reader = MultiFormatReader().apply {
+        setHints(mapOf(
+            DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+            DecodeHintType.TRY_HARDER to true,
+        ))
+    }
+
+    @Synchronized
+    fun decodeYuv(data: ByteArray, width: Int, height: Int): String? = runCatching {
+        val source = PlanarYUVLuminanceSource(data, width, height, 0, 0, width, height, false)
+        reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+    }.getOrNull().also { reader.reset() }
+
+    @Synchronized
+    fun decodeBitmap(bitmap: Bitmap): String? = runCatching {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val source = RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+        reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+    }.getOrNull().also { reader.reset() }
+
+    /** Decodes a picked image, downsampling large photos first. */
+    fun decodeStream(input: InputStream): String? {
+        val bytes = input.readBytes()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        return decodeBitmap(bitmap)
+    }
+}
