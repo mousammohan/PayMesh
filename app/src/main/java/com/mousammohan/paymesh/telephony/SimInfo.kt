@@ -57,18 +57,28 @@ object SimInfo {
     }
 
     fun resolvePhoneAccountHandle(context: Context, selectedSlot: Int): android.telecom.PhoneAccountHandle? {
-        if (selectedSlot < 0 || !hasPhonePermission(context)) return null
+        if (!hasPhonePermission(context)) return null
         return runCatching {
-            val sub = context.getSystemService(SubscriptionManager::class.java)
-                ?.getActiveSubscriptionInfoForSimSlotIndex(selectedSlot) ?: return null
-            val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return null
-            val telecom = context.getSystemService(android.telecom.TelecomManager::class.java) ?: return null
-            telecom.callCapablePhoneAccounts.singleOrNull { account ->
-                if (android.os.Build.VERSION.SDK_INT >= 30)
-                    tm.createForPhoneAccountHandle(account)?.subscriptionId == sub.subscriptionId
-                else account.id == sub.subscriptionId.toString() ||
-                    (account.id.isNotBlank() && account.id == sub.iccId)
-            }
+            val telecom = context.getSystemService(android.telecom.TelecomManager::class.java)
+                ?: return null
+            // Dual-SIM fallback: exact slot, else Android's default outgoing
+            // account, else the first call-capable account. Never strand the
+            // call inside PayMesh for want of a handle; Telecom can still ask
+            // via STATE_SELECT_PHONE_ACCOUNT when no account is supplied.
+            val exact = if (selectedSlot < 0) null else runCatching {
+                val sub = context.getSystemService(SubscriptionManager::class.java)
+                    ?.getActiveSubscriptionInfoForSimSlotIndex(selectedSlot)
+                val tm = context.getSystemService(android.telephony.TelephonyManager::class.java)
+                if (sub == null || tm == null) null
+                else telecom.callCapablePhoneAccounts.singleOrNull { account ->
+                    if (android.os.Build.VERSION.SDK_INT >= 30)
+                        tm.createForPhoneAccountHandle(account)?.subscriptionId == sub.subscriptionId
+                    else account.id == sub.subscriptionId.toString() ||
+                        (account.id.isNotBlank() && account.id == sub.iccId)
+                }
+            }.getOrNull()
+            exact ?: telecom.getDefaultOutgoingPhoneAccount("tel")
+                ?: telecom.callCapablePhoneAccounts.firstOrNull()
         }.getOrNull()
     }
 }

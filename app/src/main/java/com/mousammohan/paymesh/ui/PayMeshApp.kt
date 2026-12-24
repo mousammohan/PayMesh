@@ -143,8 +143,10 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) error = "Incoming call alerts may be hidden. Allow PayMesh notifications in Android Settings."
     }
+    var roleHelp by remember { mutableStateOf(false) }
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         inApp = DialerRoleHelper.isInAppDialerReady(context)
+        if (!inApp) roleHelp = true
         if (inApp && android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             alerts.launch(POST_NOTIFICATIONS)
@@ -170,7 +172,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     DisposableEffect(route, inApp) {
         PayMeshInCallService.embedded = inApp && (route == 8 || route == 16)
-        PaymentCallAssist.paymentVisible = inApp && route == 16
+        PaymentCallAssist.paymentVisible = inApp && (route == 16 || route == 27)
         onDispose {
             PaymentCallAssist.paymentVisible = false
             PayMeshInCallService.embedded = false
@@ -467,7 +469,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                         PaymentCallProgress.PIN_HELP -> PaymentCallProgress.ON_CALL
                                         else -> progress
                                     }
-                                }, callState = controls, onContinueWaiting = { PaymentCallAssist.reset(); root(27) },
+                                }, callState = controls, onContinueWaiting = { root(27) },
                                 waitingForCall = assist.waiting, cancelAnswer = { PaymentCallAssist.reset() })
                             17 -> if (txn?.status == TransactionStatus.PAID)
                                 PaymentSuccessScreen(txn, home, { root(26) })
@@ -521,7 +523,24 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                 }
             }
             val body = shared ?: text
-            if (error != null) {
+            if (roleHelp && !inApp) {
+                AlertDialog(onDismissRequest = { roleHelp = false },
+                    title = { Text("Phone role not enabled") },
+                    text = { Text("On sideloaded builds Android may block restricted settings. Open App Info, tap the three-dot menu, choose Allow restricted settings, then try Enable In-App Call Mode again.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            roleHelp = false
+                            runCatching {
+                                context.startActivity(android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.fromParts("package", context.packageName, null)))
+                            }
+                        }) { Text("Open App Info") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { roleHelp = false }) { Text("Later") }
+                    })
+            } else if (error != null) {
                 AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },
                     confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } })
             } else if (!choiceMade && roleAvailable && !inApp && !callUi.live) {

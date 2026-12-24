@@ -175,7 +175,7 @@ object InAppCallController {
             try {
                 try { delay(duration.value.millis) }
                 finally { runCatching { call.stopDtmfTone() } }
-                delay(if (duration.value == ToneDuration.LONG) 120L else 90L)
+                delay(120L)
             } finally {
                 lock.unlock()
                 mutable.update { it.copy(toneBusy = false) }

@@ -1,8 +1,8 @@
 package com.mousammohan.paymesh.telephony
 
-const val CALLER_WARNING = "Caller ID cannot prove who is calling. Only answer or respond if you recognize the call."
+const val CALLER_WARNING = "Incoming call · Caller ID is unverified"
 enum class VoicePhase { IDLE, DIALING, RINGING, ACTIVE, HELD, DISCONNECTED }
-enum class ToneDuration(val millis: Long) { STANDARD(140), LONG(180) }
+enum class ToneDuration(val millis: Long) { STANDARD(180), LONG(240) }
 data class CallUiState(
     val id: String = "",
     val phase: VoicePhase = VoicePhase.IDLE,

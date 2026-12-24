@@ -48,8 +48,11 @@ object Dialer {
                 if (session != null) args.putBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS,
                     Bundle().apply { putString(SESSION_KEY, session) })
                 if (slot >= 0) {
-                    val account = SimInfo.resolvePhoneAccountHandle(context, slot) ?: return false
-                    args.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+                    // Null handle: place without one and let Telecom surface
+                    // STATE_SELECT_PHONE_ACCOUNT in PayMesh instead of failing.
+                    SimInfo.resolvePhoneAccountHandle(context, slot)?.let { account ->
+                        args.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+                    }
                 }
                 val telecom = context.getSystemService(TelecomManager::class.java) ?: return false
                 telecom.placeCall(uri, args)

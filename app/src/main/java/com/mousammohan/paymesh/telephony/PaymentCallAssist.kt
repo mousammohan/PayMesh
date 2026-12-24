@@ -54,8 +54,11 @@ internal object PaymentCallAssist {
         val extras = d.intentExtras
         val key = extras?.getString(SESSION_KEY)
             ?: extras?.getBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS)?.getString(SESSION_KEY)
+        // Some OEMs deliver the outgoing call with a null/blank handle; the
+        // single-use session token still identifies our payment call.
+        val handle = d.handle?.schemeSpecificPart
         return key != null && key == token && d.callDirection == Call.Details.DIRECTION_OUTGOING &&
-            d.handle?.scheme == "tel" && d.handle?.schemeSpecificPart == destination &&
+            (handle.isNullOrBlank() || (d.handle?.scheme == "tel" && handle == destination)) &&
             call.parent == null && call.children.isEmpty() && !d.hasProperty(Call.Details.PROPERTY_CONFERENCE)
     }
 
@@ -69,15 +72,24 @@ internal object PaymentCallAssist {
             outbound = call
             return
         }
+        // Callback may be rerouted to another line/number: eligibility is
+        // the armed single-use window, not the account handle or caller ID.
         val eligible = ui.value.waiting && call.compatState() == Call.STATE_RINGING &&
             call.details.callDirection == Call.Details.DIRECTION_INCOMING &&
-            account != null && call.details.accountHandle == account &&
             AppForegroundTracker.isInForeground && paymentVisible &&
             service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
         val answer = w.consume(elapsedRealtime(), eligible)
         reset()
         if (answer && call.compatState() == Call.STATE_RINGING) {
-            runCatching { call.answer(VideoProfile.STATE_AUDIO_ONLY) }.onSuccess { answered = call }
+            runCatching { call.answer(VideoProfile.STATE_AUDIO_ONLY) }.onSuccess {
+                answered = call
+                runCatching {
+                    service.startActivity(android.content.Intent()
+                        .setClassName(service, "com.mousammohan.paymesh.MainActivity")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+            }
         }
     }
 
@@ -146,13 +158,13 @@ internal object PaymentCallAssist {
     }
 
     // A manual override cancels the remaining sequence. No automatic retries.
-    fun run(id: String, mobileOnly: Boolean?) {
+    fun run(id: String, mobileOnly: Boolean?, menuOnly: Boolean = false) {
         val call = outbound ?: return
         val values = details ?: return
         val ctrl = InAppCallController
         if (ctrl.state.value.id != id || !ctrl.autoFill.value || !ctrl.canSend(call)) return
         fill?.cancel()
-        if (mobileOnly != null) completed = true
+        if (mobileOnly != null || menuOnly) completed = true
         fill = scope.launch {
             try {
                 suspend fun send(label: String, digits: String) {
@@ -168,18 +180,22 @@ internal object PaymentCallAssist {
                                 call.playDtmfTone(digit)
                                 delay(cadence.millis)
                             } finally { call.stopDtmfTone() }
-                            delay(if (cadence == ToneDuration.LONG) 120L else 90L)
+                            delay(120L)
                         }
                     }
                 }
-                if (mobileOnly == null) {
-                    pause(id, "Next · Transfer menu (1)", 2200L)
+                if (menuOnly) {
                     send("Sending menu option", "1")
-                    pause(id, "Next · Recipient mobile", 2500L)
+                } else {
+                    if (mobileOnly == null) {
+                        pause(id, "Next · Transfer menu (1)", 2200L)
+                        send("Sending menu option", "1")
+                        pause(id, "Next · Recipient mobile", 2500L)
+                    }
+                    if (mobileOnly != false) send("Sending recipient mobile", values.first)
+                    if (mobileOnly == null) pause(id, "Next · Amount", 2800L)
+                    if (mobileOnly != true) send("Sending amount", values.second.toString())
                 }
-                if (mobileOnly != false) send("Sending recipient mobile", values.first)
-                if (mobileOnly == null) pause(id, "Next · Amount", 2800L)
-                if (mobileOnly != true) send("Sending amount", values.second.toString())
                 completed = true
                 ui.value = AssistUi(id, "Tones sent · Listen and verify the details")
             } catch (cancel: CancellationException) {

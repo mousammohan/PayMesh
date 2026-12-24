@@ -145,9 +145,17 @@ fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: ((
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
+                    onClick = { PaymentCallAssist.run(state.id, null, menuOnly = true) },
+                    label = { Text("Send 1") })
+                AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
                     onClick = { PaymentCallAssist.run(state.id, true) }, label = { Text("Send Mobile") })
                 AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
                     onClick = { PaymentCallAssist.run(state.id, false) }, label = { Text("Send Amount") })
+            }
+            if (!assist.filling) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(enabled = !state.toneBusy,
+                    onClick = { PaymentCallAssist.run(state.id, null) }, label = { Text("Auto-Fill") })
+                AssistChip(onClick = { PaymentCallAssist.stop() }, label = { Text("Stop") })
             }
         }
         if (ringing) Button(onClick = { controller.act(state.id, "answer") },
