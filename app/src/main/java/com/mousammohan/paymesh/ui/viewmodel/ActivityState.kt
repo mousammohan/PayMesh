@@ -20,7 +20,8 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
         }
         val evidence = when (p.displayStatus) {
             PaymentStatus.CONFIRMED -> "Incoming bank SMS matched"
-            PaymentStatus.MESSAGE_MATCHED, PaymentStatus.UNVERIFIED -> "Unverified · Check with bank"
+            PaymentStatus.MESSAGE_MATCHED -> if (p.receivedSmsMatch) "Unverified · Incoming SMS matched" else "Unverified · Shared message"
+            PaymentStatus.UNVERIFIED -> "Unverified · Check with bank"
             PaymentStatus.FAILED -> "Bank reported failure"
             PaymentStatus.CANCELLED -> "Cancelled locally"
             PaymentStatus.NEEDS_REVIEW -> "Check bank statement"
@@ -32,7 +33,7 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
             dayOfWeekIndex = if (date.toLocalDate() in monday..today) date.dayOfWeek.value - 1 else -1,
             utrRef = p.bankReference ?: "Unavailable",
             channelLabel = if (p.channel == HandoffChannel.IVR_123PAY) "Bank call" else "Bank menu",
-            accountId = 1, note = p.note, localId = p.id, verificationSource = evidence)
+            accountId = 1, note = p.note, localId = p.id, verificationSource = evidence, acceptsMessage = p.status == PaymentStatus.WAITING_CONFIRMATION)
     }
     val week = transactions.filter { it.dayOfWeekIndex >= 0 && it.status != TransactionStatus.FAILED }
     val totals = List(7) { i -> week.filter { it.dayOfWeekIndex == i }.sumOf { it.amountPaise } }

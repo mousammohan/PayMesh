@@ -116,9 +116,10 @@ fun ScanQrScreen(
     }
 
     val scope = rememberCoroutineScope()
+    var filling by remember { mutableStateOf(false) }
     var delivered by remember { mutableStateOf(false) }
     fun handle(value: String?, source: PaymentSource) {
-        if (delivered) return
+        if (delivered || (filling && source == PaymentSource.QR_CAMERA)) return
         val qr = value?.let { UpiQrParser.parse(it) } as? QrParseResult.Ok
         if (qr == null) galleryStatus = "No valid UPI code. Try a different image."
         else {
@@ -128,13 +129,24 @@ fun ScanQrScreen(
     }
     val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
+            filling = true
             val value = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openInputStream(uri)?.use(QrDecoder::decodeStream) }.getOrNull()
             }
+            filling = false
             handle(value, PaymentSource.QR_GALLERY)
         }
     }
     LaunchedEffect(control, torchOn) { runCatching { control?.enableTorch(torchOn) } }
+    if (filling) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = AmberPeach)
+            Spacer(Modifier.height(20.dp))
+            Text("Filling details", style = MaterialTheme.typography.headlineSmall)
+            Text("Reading the selected QR image on this device.")
+        }
+        return
+    }
     if (showManualUpiSheet) {
         var upi by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { showManualUpiSheet = false },

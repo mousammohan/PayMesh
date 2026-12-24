@@ -12,7 +12,7 @@ enum class TransactionStatus(val label: String) {
 
 enum class ConfirmationMode(val title: String, val shortLabel: String, val description: String) {
     NO_SMS_SHARE_PASTE(
-        title = "No-SMS share / paste",
+        title = "Share or paste",
         shortLabel = "Share / Paste",
         description = "Manually share or paste bank messages (shown as unverified)."
     )
@@ -57,7 +57,8 @@ data class TransactionEntity(
     val accountId: Long,
     val note: String = "",
     val localId: String,
-    val verificationSource: String
+    val verificationSource: String,
+    val acceptsMessage: Boolean = false
 ) {
     val statusLabel: String get() = if (verificationSource.startsWith("Unverified")) "Unverified" else status.label
 }

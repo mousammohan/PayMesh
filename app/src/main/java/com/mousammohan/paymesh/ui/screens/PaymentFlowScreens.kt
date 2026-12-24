@@ -1,5 +1,8 @@
 package com.mousammohan.paymesh.ui.screens
 
+import com.mousammohan.paymesh.telephony.CallControls
+import com.mousammohan.paymesh.telephony.CallUiState
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -72,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.data.model.BankAccountEntity
+import com.mousammohan.paymesh.telephony.PaymentCallProgress
 import com.mousammohan.paymesh.data.model.ConfirmationMode
 import com.mousammohan.paymesh.data.model.PaySource
 import com.mousammohan.paymesh.data.model.PendingPaymentDraft
@@ -414,31 +418,60 @@ fun ConfirmPaymentScreen(
 
 @Composable
 fun PayingPopupScreen(
-    statusText: String,
-    onWaiting: () -> Unit,
-    onPaste: () -> Unit,
-    modifier: Modifier = Modifier
+    statusText: String, guidance: String,
+    record: com.mousammohan.paymesh.domain.PaymentIntent?,
+    canReview: Boolean, matching: Boolean, stopMatching: () -> Unit,
+    onWaiting: () -> Unit, onPaste: () -> Unit,
+    progress: PaymentCallProgress? = null, toggleHelp: () -> Unit = {},
+    callState: CallUiState? = null, onContinueWaiting: (() -> Unit)? = null,
+    waitingForCall: Boolean = false, cancelAnswer: () -> Unit = {}
 ) {
+    if (callState != null && callState.live) {
+        CallControls(callState, waiting = onContinueWaiting)
+        return
+    }
     Column(
-        modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+            .verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
     ) {
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.size(128.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator(
+        Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+            if (!canReview || progress == PaymentCallProgress.STARTING) androidx.compose.material3.CircularProgressIndicator(
                 modifier = Modifier.fillMaxSize(), color = AmberPeach,
-                strokeWidth = 5.dp, trackColor = BronzeBadgeBg
+                strokeWidth = 4.dp, trackColor = BronzeBadgeBg
             )
-            com.mousammohan.paymesh.ui.components.PayMeshLogoMark(size = 64.dp)
+            com.mousammohan.paymesh.ui.components.PayMeshLogoMark(size = 56.dp)
         }
-        Spacer(Modifier.height(32.dp))
-        Text(statusText, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(12.dp))
-        Text("Do not pay again until you check your bank.", color = TextSecondary, textAlign = TextAlign.Center)
-        Spacer(Modifier.weight(1f))
-        PayMeshCapsuleButton(label = "Continue", onClick = onWaiting)
-        Spacer(Modifier.height(12.dp))
-        PayMeshOutlinedPillButton(label = "Review bank message", onClick = onPaste)
+        Text(statusText, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+        Text(guidance, color = TextSecondary, textAlign = TextAlign.Center)
+        if (record != null) DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(record.amount.display(), style = MaterialTheme.typography.displayMedium)
+                Text(record.payeeName.ifBlank { record.payee }, style = MaterialTheme.typography.titleMedium)
+                if (record.payeeName.isNotBlank()) Text(record.payee, fontFamily = JetBrainsMono, color = AmberPeach)
+                HorizontalDivider(color = HairlineBorder)
+                Text(record.bankName, color = TextSecondary)
+                Text(record.reference, fontFamily = JetBrainsMono, color = TextMuted)
+            }
+        }
+        if (progress == PaymentCallProgress.ON_CALL || progress == PaymentCallProgress.PIN_HELP) {
+            PayMeshOutlinedPillButton(
+                label = if (progress == PaymentCallProgress.ON_CALL) "UPI PIN instructions" else "Back to call instructions",
+                onClick = toggleHelp
+            )
+        }
+        if (waitingForCall) {
+            Text("Auto-answer armed · The next caller could hear you. Caller ID is unverified.", color = AmberPeach)
+            PayMeshOutlinedPillButton(label = "Cancel auto-answer", onClick = cancelAnswer)
+        }
+        if (matching) androidx.compose.material3.TextButton(onClick = stopMatching) {
+            Text("Stop SMS matching")
+        }
+        if (canReview) {
+            PayMeshCapsuleButton(label = "Check local status", onClick = onWaiting)
+            PayMeshOutlinedPillButton(label = "Review bank message", onClick = onPaste)
+        }
     }
 }
 
@@ -479,10 +512,11 @@ fun PaymentSuccessScreen(
                     .border(2.dp, MintPillBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Check, contentDescription = "Payment successful", tint = MintReady, modifier = Modifier.size(42.dp))
+                Icon(Icons.Filled.Check, contentDescription = "Bank SMS matched", tint = MintReady, modifier = Modifier.size(42.dp))
             }
             Spacer(modifier = Modifier.height(20.dp))
-            Text("Payment successful", style = MaterialTheme.typography.headlineSmall.copy(color = MintReady))
+            Text("Verify the debit in your bank statement.", color = TextSecondary)
+            Text("Bank SMS matched", style = MaterialTheme.typography.headlineSmall.copy(color = MintReady))
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = formatInr(transaction?.amountPaise ?: 0L),

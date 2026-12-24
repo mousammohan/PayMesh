@@ -60,4 +60,20 @@ object SimInfo {
         }
         return warnings
     }
+
+    fun resolvePhoneAccountHandle(context: Context, selectedSlot: Int): android.telecom.PhoneAccountHandle? {
+        if (selectedSlot < 0 || !hasPhonePermission(context)) return null
+        return runCatching {
+            val sub = context.getSystemService(SubscriptionManager::class.java)
+                ?.getActiveSubscriptionInfoForSimSlotIndex(selectedSlot) ?: return null
+            val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return null
+            val telecom = context.getSystemService(android.telecom.TelecomManager::class.java) ?: return null
+            telecom.callCapablePhoneAccounts.singleOrNull { account ->
+                if (android.os.Build.VERSION.SDK_INT >= 30)
+                    tm.createForPhoneAccountHandle(account)?.subscriptionId == sub.subscriptionId
+                else account.id == sub.subscriptionId.toString() ||
+                    (account.id.isNotBlank() && account.id == sub.iccId)
+            }
+        }.getOrNull()
+    }
 }

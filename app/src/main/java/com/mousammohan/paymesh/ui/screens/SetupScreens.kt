@@ -1,5 +1,8 @@
 package com.mousammohan.paymesh.ui.screens
 
+import com.mousammohan.paymesh.telephony.CallControls
+import com.mousammohan.paymesh.telephony.CallUiState
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -847,8 +850,13 @@ fun SetupCallingFullScreenPopup(
     stage: Int,
     onContinue: () -> Unit,
     onCancelClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    callState: CallUiState? = null
 ) {
+    if (callState != null && callState.live) {
+        CallControls(callState)
+        return
+    }
     val carrier = normalizeCarrier(carrierName)
 
 

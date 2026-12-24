@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +92,11 @@ fun PayPhoneNumberScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var phone by remember(draft.payeePhone) { mutableStateOf(draft.payeePhone.filter(Char::isDigit).take(10)) }
+    val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var preview by remember { mutableStateOf(false) }
+    var phone by remember(draft.payeePhone) {
+        mutableStateOf(com.mousammohan.paymesh.domain.Rails.normaliseIndianMobile(draft.payeePhone) ?: draft.payeePhone)
+    }
     var name by remember(draft.payeeName) { mutableStateOf(draft.payeeName) }
     var amountText by remember(draft.amountRupees) {
         mutableStateOf(if (draft.amountRupees > 0L) draft.amountRupees.toString() else "")
@@ -181,7 +186,9 @@ fun PayPhoneNumberScreen(
                     val normalized = com.mousammohan.paymesh.domain.Rails.normaliseIndianMobile(raw)
                     val next = normalized ?: raw.take(32)
                     if (phone == draft.payeePhone && next != phone) name = ""
+                    val complete = normalized != null && phone.length < 10 && raw.length == 10 && raw.all { it.isDigit() }
                     phone = next
+                    if (complete) amountFocus.requestFocus()
                     warning = null
                 },
                 label = { Text("Recipient mobile number") },
@@ -239,7 +246,12 @@ fun PayPhoneNumberScreen(
                     OutlinedTextField(
                         value = amountText,
                         onValueChange = { raw ->
-                            amountText = raw.filter(Char::isDigit).take(6)
+                            if (raw.length > 6 || raw.any { it !in '0'..'9' }) {
+                                amountText = ""
+                                warning = "Enter whole rupees using digits only."
+                                return@OutlinedTextField
+                            }
+                            amountText = raw
                             warning = null
                         },
                         label = { Text("Amount in whole rupees") },
@@ -255,7 +267,7 @@ fun PayPhoneNumberScreen(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("phone_amount_input"),
+                        modifier = Modifier.fillMaxWidth().focusRequester(amountFocus).testTag("phone_amount_input"),
                         textStyle = MaterialTheme.typography.headlineSmall.copy(
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
@@ -348,6 +360,14 @@ fun PayPhoneNumberScreen(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
+        val demoAmount = amountText.toLongOrNull() ?: 0L
+        val demoPhone = com.mousammohan.paymesh.domain.Rails.normaliseIndianMobile(phone)
+        if (demoPhone != null && demoAmount in 1L..offlineLimitRupees) {
+            if (preview) CallPreviewDialog(demoPhone, demoAmount) { preview = false }
+            androidx.compose.material3.TextButton(onClick = { preview = true }) {
+                Text("Preview call flow · No payment", color = AmberPeach)
+            }
+        }
         // Sticky Continue button above keyboard / nav bar
         Surface(
             color = ObsidianBg.copy(alpha = 0.96f),

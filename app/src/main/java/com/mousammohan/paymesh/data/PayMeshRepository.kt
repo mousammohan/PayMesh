@@ -32,7 +32,7 @@ class PayMeshRepository internal constructor(
     constructor(context: Context) : this(context.dataStore, CryptoBox::encrypt, CryptoBox::decrypt)
     private val historyKey = stringPreferencesKey("history_enc_v1")
     private val settingsKey = stringPreferencesKey("settings_v1")
-    private val windowKey = stringPreferencesKey("sms_window_v1")
+    private val windowKey = stringPreferencesKey("opt_in_sms_window_v2")
     private val claimedKey = stringPreferencesKey("sms_claimed_v1")
 
     private val encryptedClaims = stringPreferencesKey("claims_enc_v2")
@@ -106,6 +106,12 @@ class PayMeshRepository internal constructor(
         preferences.edit { prefs ->
             val current = IntentCodec.decodeSettings(prefs[settingsKey]?.also { if (it.isBlank()) throw IOException("Empty settings") }.orEmpty())
             prefs[settingsKey] = IntentCodec.encodeSettings(transform(current).afterChange(current))
+        }
+    }
+
+    suspend fun stopMatching(id: String) {
+        preferences.edit { prefs ->
+            if (prefs[windowKey]?.substringBefore('|') == id) prefs.remove(windowKey)
         }
     }
 

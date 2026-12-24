@@ -29,6 +29,42 @@ class StoreRaceTest {
 
     private fun draft() = PaymentIntent(payee = "9876543210",amount=Money.ofRupees(50))
 
+    @Test fun incomingNeedsConsentAndCannotProveSettlement() = runStore { repo ->
+        val body = "Rs 50 debited to 9876543210 RRN 612345678901"
+        val payment = draft().copy(bankName = "HDFC Bank")
+        val row = repo.begin(payment)!!
+        repo.handoff(row.id, true, true)
+        val time = repo.currentIntents().single().updatedAtMillis
+        suspend fun receive(sender: String, message: String = body, sent: Long = time) =
+            SmsIngestion.incoming(repo, row.id, sender, message, sent)
+        assertNull(receive("VM-SBIINB"))
+        assertNull(receive("AD-HDFCBK-P"))
+        assertNull(receive("AD-HDFCBK", sent = time - 1))
+        assertNull(receive("AD-HDFCBK", body.replace("9876543210", "8765432109")))
+        assertNull(receive("AD-HDFCBK", body.replace("Rs 50", "Rs 51")))
+        assertNull(receive("AD-HDFCBK", body + " OTP"))
+        assertEquals(row.id, repo.smsWindowIntentId())
+        val result = receive("AD-HDFCBK")!!
+        assertTrue(result.receivedSmsMatch)
+        assertEquals(PaymentStatus.MESSAGE_MATCHED, result.displayStatus)
+        assertNull(repo.smsWindowIntentId())
+        val second = repo.begin(draft().copy(bankName = "HDFC Bank"))!!
+        repo.handoff(second.id, true, true)
+        assertNull(SmsIngestion.incoming(repo, second.id, "AD-HDFCBK", body, System.currentTimeMillis()))
+        repo.stopMatching(second.id)
+        assertNull(SmsIngestion.incoming(repo, second.id, "AD-HDFCBK",
+            body.replace("8901", "8902"), System.currentTimeMillis()))
+        assertTrue(repo.currentIntents().first { it.id == second.id }.isPending)
+    }
+
+    @Test fun noConsentNeverOpensWindow() = runStore { repo ->
+        val row = repo.begin(draft().copy(bankName = "HDFC Bank"))!!
+        repo.handoff(row.id, true, false)
+        assertNull(repo.smsWindowIntentId())
+        assertNull(SmsIngestion.incoming(repo, row.id, "AD-HDFCBK",
+            "Rs 50 debited to 9876543210 RRN 612345678901", System.currentTimeMillis()))
+    }
+
     @Test fun concurrentSettings() = runStore { repo ->
         coroutineScope {
             repeat(20) { launch(Dispatchers.Default) { repo.updateSettings { it.copy(launchCount=it.launchCount+1) } } }

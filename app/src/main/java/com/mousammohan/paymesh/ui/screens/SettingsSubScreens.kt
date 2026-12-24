@@ -1,5 +1,7 @@
 package com.mousammohan.paymesh.ui.screens
 
+import com.mousammohan.paymesh.telephony.ToneDuration
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,11 +69,37 @@ fun BankSimSettingsScreen(
     onSelectAccount: (Long) -> Unit,
     onOpenBankSelection: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inApp: Boolean = false, cadence: ToneDuration = ToneDuration.STANDARD,
+    onTone: (ToneDuration) -> Unit = {}, enable: () -> Unit = {},
+    autoAnswerEnabled: Boolean = false, autoFillEnabled: Boolean = false,
+    onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {}
 ) {
     SettingsSubScaffold(title = "Bank & network", onBackClick = onBackClick, modifier = modifier) {
         DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
-            Text("Choose your bank-registered number for calls in Android. Payment details are shown for review before calling.", Modifier.padding(16.dp))
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("In-App Call Mode", style = MaterialTheme.typography.titleMedium)
+                Text(if (inApp) "Active" else "System Phone", color = AmberPeach)
+                Text("Making PayMesh your default phone app changes how you handle all calls. You can switch back in Android Settings.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (!inApp) OutlinedButton(onClick = enable) { Text("Enable In-App Call Mode") }
+                else {
+                    ToggleLine(Icons.Filled.Info, "Auto-answer incoming call",
+                        "After a short payment call, any caller on that line could hear you. One attempt within 90 seconds while this app is open and unlocked. Caller ID is unverified.",
+                        autoAnswerEnabled, onAutoAnswerChanged)
+                    ToggleLine(Icons.Filled.SignalCellularAlt, "Auto-fill mobile & amount into IVR",
+                        "Sends 1, mobile and amount on the outgoing call only. Fixed timing may miss prompts. Listen and stop if they differ.",
+                        autoFillEnabled, onAutoFillChanged)
+                    Text("Keypad tone duration")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ToneDuration.values().forEach { tone ->
+                            androidx.compose.material3.FilterChip(selected = cadence == tone,
+                                onClick = { onTone(tone) }, label = { Text("${tone.millis} ms") })
+                        }
+                    }
+                }
+                Text("Choose your bank-registered number for calls in Android.", color = TextSecondary)
+            }
         }
 
         Text("Selected bank", style = MaterialTheme.typography.labelLarge, color = TextSecondary, modifier = Modifier.padding(start = 4.dp))
