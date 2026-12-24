@@ -130,7 +130,7 @@ fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: ((
         }
         if (state.incoming) Text(CALLER_WARNING, color = TextSecondary)
         if (ringing) Button(onClick = { controller.act(state.id, "answer") },
-            modifier = Modifier.fillMaxWidth()) { Text("Answer") }
+            modifier = Modifier.fillMaxWidth()) { Text("Continue to answer") }
         if (state.phase == VoicePhase.HELD) Button(onClick = { controller.act(state.id, "resume") }) { Text("Resume") }
         if (state.phase == VoicePhase.ACTIVE) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
