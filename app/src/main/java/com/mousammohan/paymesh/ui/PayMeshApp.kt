@@ -123,6 +123,13 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     var modal by remember { mutableStateOf("") }
     var text by remember { mutableStateOf<String?>(null) }
     var manual by remember { mutableStateOf(false) }
+    val voice = com.mousammohan.paymesh.BuildConfig.FLAVOR == "voice"
+    var optIn by remember { mutableStateOf(false) }
+    var matchingId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(rows) {
+        matchingId = try { if (voice) repo.smsWindowIntentId() else null } catch (_: IOException) { null }
+    }
+    var checking by remember { mutableStateOf(false) }
     var paymentCall by remember { mutableStateOf(CallPhase.IDLE) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf("") }
@@ -216,6 +223,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         }
     }
     fun start(next: Int) {
+        optIn = false
         draft = PendingPaymentDraft()
         manual = false
         if (next == 19) selectContact() else go(next)
@@ -251,17 +259,26 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
             root(27)
             return
         }
+        val matchSms = voice && optIn && granted(RECEIVE_SMS)
         request(READ_PHONE_STATE, CALL_PHONE) {
             if (shared != null || route !in listOf(15, 20) || busy) return@request
             busy = true
             runTask {
                 try {
+                    val phone = context.getSystemService(android.telephony.TelephonyManager::class.java)
+                    @Suppress("DEPRECATION")
+                    if (runCatching { phone?.callState }.getOrNull() != android.telephony.TelephonyManager.CALL_STATE_IDLE) {
+                        error = "Finish your current call before starting a payment."
+                        return@runTask
+                    }
                     val queued = repo.begin(row)
                     if (queued == null) {
                         error = "Check the waiting payment first. Do not pay twice."
                         root(27)
                         return@runTask
                     }
+                    optIn = false
+                    failure = ""
                     activeId = queued.id
                     root(16)
                     paymentCall = CallPhase.IDLE
@@ -269,7 +286,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                         if (route == 16) paymentCall = event
                     }.also { it.start() }
                     val opened = Dialer.payment(context, queued, service)
-                    withContext(NonCancellable) { repo.handoff(queued.id, opened, false) }
+                    withContext(NonCancellable) { repo.handoff(queued.id, opened, matchSms && granted(RECEIVE_SMS)) }
                     if (!opened) {
                         failure = "Android could not open the bank service. Check your mobile connection."
                         root(21)
@@ -294,7 +311,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                 draft = PendingPaymentDraft(fixedPaise = active.amount.paise, payeeName = active.payeeName)
                 root(21)
             }
-            PaymentStatus.NEEDS_REVIEW, PaymentStatus.MESSAGE_MATCHED -> if (route == 16) root(26)
+            PaymentStatus.NEEDS_REVIEW, PaymentStatus.MESSAGE_MATCHED -> if (route == 16 && failure.isEmpty()) root(26)
             else -> Unit
         }
     }
@@ -344,20 +361,50 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             14 -> AfterScanScreen(draft, bank, limit, ::review, ::back)
                             15, 20 -> ConfirmPaymentScreen(draft, bank, state.settings.confirmationMode, { go(6) },
                                 "Bank call · " + prefs.ivrNumber, {
+                                    if (voice) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = optIn && granted(RECEIVE_SMS), onCheckedChange = { enabled ->
+                                                if (!enabled) optIn = false
+                                                else request(RECEIVE_SMS) { if (route == 15 || route == 20) optIn = true }
+                                            })
+                                            Text("Match incoming bank SMS for this payment")
+                                        }
+                                        Text("Optional · Android can deliver all incoming texts. PayMesh checks new bank texts locally for up to 10½ minutes. No inbox access or raw SMS storage. A match is unverified.",
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
                                     if (draft.qr?.isDynamic == true) Text("Check with the merchant before making a separate mobile transfer.")
                                     Text("Continue opens a call on your phone. Follow your bank’s instructions. Charges may apply.",
                                         style = MaterialTheme.typography.bodySmall)
                                 }, ::send, ::back)
                             16 -> PayingPopupScreen(
                                 when {
-                                    busy -> "Connecting…"
-                                    paymentCall == CallPhase.RINGING -> "Incoming call. Check your phone. Caller ID alone cannot verify your bank."
-                                    paymentCall == CallPhase.OFFHOOK -> "Call in progress. Follow your bank’s instructions in Phone."
-                                    else -> "Waiting for confirmation. Check your bank before paying again."
+                                    checking -> "Verifying local record"
+                                    busy -> "Connecting"
+                                    paymentCall == CallPhase.RINGING -> "Incoming call"
+                                    paymentCall == CallPhase.OFFHOOK -> "Call in progress"
+                                    else -> "Waiting for confirmation"
                                 },
+                                when {
+                                    checking -> "Checking for a matching message on this device."
+                                    busy -> "Opening the bank service through Android."
+                                    paymentCall == CallPhase.RINGING -> "Caller ID cannot verify your bank. Never give a caller your PIN."
+                                    paymentCall == CallPhase.OFFHOOK -> "Follow the voice prompts. Verify the recipient and amount. Enter or confirm a UPI PIN only in the trusted bank session you started."
+                                    else -> "Check your bank statement before paying again."
+                                },
+                                active, !busy && !checking && paymentCall == CallPhase.IDLE,
+                                matchingId != null && matchingId == activeId && granted(RECEIVE_SMS),
+                                { activeId?.let { id -> runTask { repo.stopMatching(id); matchingId = null } } },
                                 {
-                                    if (paymentCall != CallPhase.IDLE) modal = "phone"
-                                    else root(27)
+                                    if (!checking) {
+                                        checking = true
+                                        runTask {
+                                            try {
+                                                repo.reconcileStalePending()
+                                                val latest = repo.currentIntents().find { it.id == activeId }
+                                                if (route == 16) root(if (latest?.isTerminal == true) 26 else 27)
+                                            } finally { checking = false }
+                                        }
+                                    }
                                 }, { modal = "paste" })
                             17 -> if (txn?.status == TransactionStatus.PAID)
                                 PaymentSuccessScreen(txn, home, { root(26) })
@@ -382,7 +429,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             24 -> BalanceResultScreen(bank, { go(10) }, home)
                             25 -> HistoryScreen(state, onSelectDay = { day = it },
                                 onTransactionClick = ::details, onRetryWaitingClick = ::details)
-                            26 -> TransactionDetailsScreen(txn, shareGuide, ::paste, toBank, ::back)
+                            26 -> TransactionDetailsScreen(txn, shareGuide, ::paste, toBank, ::back,
+                                matching = matchingId != null && matchingId == activeId && granted(RECEIVE_SMS),
+                                stopMatching = { activeId?.let { id -> runTask { repo.stopMatching(id); matchingId = null } } })
                             27 -> PaymentWaitingScreen(state.waitingTransactions, shareGuide, ::paste,
                                 ::details, toBank, ::back)
                             28 -> SettingsScreen(state, { picker.launch("image/*") }, { go(29) }, { go(30) },

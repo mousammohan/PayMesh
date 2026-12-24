@@ -79,7 +79,9 @@ fun TransactionDetailsScreen(
     onPasteSmsClick: (TransactionEntity) -> Unit,
     onCheckBalanceClick: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    matching: Boolean = false,
+    stopMatching: () -> Unit = {}
 ) {
     if (transaction == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -163,7 +165,7 @@ fun TransactionDetailsScreen(
                         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "Unverified: based on pasted/shared SMS. Confirm with your bank before paying again.",
+                                text = "Check your bank statement. A message alone cannot prove payment.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary)
                             )
                         }
@@ -188,7 +190,8 @@ fun TransactionDetailsScreen(
                     }
                 }
 
-                if (isWaiting) {
+                if (matching) OutlinedButton(onClick = stopMatching) { Text("Stop SMS matching") }
+                if (isWaiting && transaction.acceptsMessage) {
                     DarkBorderedCard(cornerRadius = 18.dp, backgroundColor = CardSurfaceInset) {
                         Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             PulsingAmberDot(size = 9.dp)
@@ -326,7 +329,7 @@ fun PaymentWaitingScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(fontFamily = PlusJakartaSans)
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (txn.acceptsMessage) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = { onConfirmWaiting(txn) },
                                     modifier = Modifier.weight(1f).height(44.dp).testTag("waiting_confirm_btn"),

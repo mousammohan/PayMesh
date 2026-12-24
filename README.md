@@ -1,6 +1,6 @@
-# PayMesh 1.0 for Android · Build 17
+# PayMesh 1.0 for Android · Build 18
 
-PayMesh prepares payment details offline and starts a bank voice call from Android after you tap Continue. It requires mobile signal and a supported bank service. No sign-in, internet permission, automatic SMS reader, accessibility service, overlay, dialpad or PIN entry in PayMesh.
+PayMesh prepares payment details offline and starts a bank voice call from Android after you tap Continue. It requires mobile signal and a supported bank service. No sign-in, internet permission, accessibility service, overlay, dialpad or PIN entry in PayMesh.
 
 ## Use
 
@@ -17,7 +17,7 @@ PayMesh prepares payment details offline and starts a bank voice call from Andro
 | voice | com.mousammohan.paymesh | Main download, replaces the old SMS build |
 | noSms | com.mousammohan.paymesh.nosms | Same features for the separate no-SMS installation |
 
-Each installation has its own encrypted local history. Neither reads SMS automatically. The local mini statement and weekly figures can include waiting attempts. They do not represent your bank balance or proof of payment. Older confirmed records are retained. New calls and shared messages cannot prove settlement.
+Each installation has its own encrypted local history. Voice offers per-payment SMS matching, off by default. With RECEIVE_SMS granted, Android may deliver unrelated incoming SMS. PayMesh only parses messages during an opted-in window of up to 10 minutes 30 seconds. Stop matching from payment progress or transaction details. Revoke SMS access in Android settings to stop delivery. No-SMS has no SMS permission. Matches remain unverified. Google Play distribution of Voice requires review for restricted SMS permission eligibility. The local mini statement and weekly figures can include waiting attempts. They do not represent your bank balance or proof of payment. Older confirmed records are retained. New calls and shared messages cannot prove settlement.
 
 ## Build
 
