@@ -109,7 +109,12 @@ private fun Keypad(enabled: Boolean, onTap: (Char) -> Unit) {
 @Composable
 fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: (() -> Unit)? = null) {
     val controller = InAppCallController
+    val assist by PaymentCallAssist.state.collectAsStateWithLifecycle()
+    val assisted = assist.id == state.id && !state.incoming && state.phase == VoicePhase.ACTIVE
     var open by remember(state.id, initiallyOpen) { mutableStateOf(initiallyOpen) }
+    LaunchedEffect(assisted, assist.filling) {
+        if (assisted && !assist.filling) open = true
+    }
     val ringing = state.phase == VoicePhase.RINGING
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -128,7 +133,23 @@ fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: ((
                 OutlinedButton(onClick = { controller.chooseLine(state, index) }) { Text(label) }
             }
         }
+        if (state.autoAnswered) Text(AUTO_NOTICE, color = AmberPeach)
         if (state.incoming) Text(CALLER_WARNING, color = TextSecondary)
+        if (assisted) {
+            Text(assist.status, color = AmberPeach)
+            if (assist.filling) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (assist.canSkip) AssistChip(onClick = { PaymentCallAssist.skip(state.id) }, label = { Text("Send Next") })
+                    AssistChip(onClick = { PaymentCallAssist.stop() }, label = { Text("Stop Auto-Fill") })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
+                    onClick = { PaymentCallAssist.run(state.id, true) }, label = { Text("Send Mobile") })
+                AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
+                    onClick = { PaymentCallAssist.run(state.id, false) }, label = { Text("Send Amount") })
+            }
+        }
         if (ringing) Button(onClick = { controller.act(state.id, "answer") },
             modifier = Modifier.fillMaxWidth()) { Text("Continue to answer") }
         if (state.phase == VoicePhase.HELD) Button(onClick = { controller.act(state.id, "resume") }) { Text("Resume") }
@@ -143,8 +164,8 @@ fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: ((
             modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ErrorCoral)) {
             Text(if (ringing) "Decline" else "End call")
         }
-        if (state.phase == VoicePhase.ACTIVE && open) Keypad(!state.toneBusy) { controller.tap(state.id, it) }
+        if (state.phase == VoicePhase.ACTIVE && open) Keypad(!state.toneBusy && !assist.filling) { controller.tap(state.id, it) }
         if (waiting != null && state.phase == VoicePhase.ACTIVE)
-            TextButton(onClick = waiting) { Text("View waiting payments · Keep call active") }
+            TextButton(onClick = waiting) { Text("Wait for bank SMS · Keep call active") }
     }
 }

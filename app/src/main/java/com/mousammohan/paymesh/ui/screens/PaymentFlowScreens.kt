@@ -423,7 +423,8 @@ fun PayingPopupScreen(
     canReview: Boolean, matching: Boolean, stopMatching: () -> Unit,
     onWaiting: () -> Unit, onPaste: () -> Unit,
     progress: PaymentCallProgress? = null, toggleHelp: () -> Unit = {},
-    callState: CallUiState? = null, onContinueWaiting: (() -> Unit)? = null
+    callState: CallUiState? = null, onContinueWaiting: (() -> Unit)? = null,
+    waitingForCall: Boolean = false, cancelAnswer: () -> Unit = {}
 ) {
     if (callState != null && callState.live) {
         CallControls(callState, waiting = onContinueWaiting)
@@ -459,6 +460,10 @@ fun PayingPopupScreen(
                 label = if (progress == PaymentCallProgress.ON_CALL) "UPI PIN instructions" else "Back to call instructions",
                 onClick = toggleHelp
             )
+        }
+        if (waitingForCall) {
+            Text("Auto-answer armed · The next caller could hear you. Caller ID is unverified.", color = AmberPeach)
+            PayMeshOutlinedPillButton(label = "Cancel auto-answer", onClick = cancelAnswer)
         }
         if (matching) androidx.compose.material3.TextButton(onClick = stopMatching) {
             Text("Stop SMS matching")

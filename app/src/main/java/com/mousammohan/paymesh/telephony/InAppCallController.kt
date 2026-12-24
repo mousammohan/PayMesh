@@ -2,6 +2,7 @@
 package com.mousammohan.paymesh.telephony
 
 import android.os.Build
+import android.content.Context
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.TelecomManager
@@ -19,14 +20,42 @@ object InAppCallController {
     val state = mutable.asStateFlow()
     private val duration = MutableStateFlow(ToneDuration.STANDARD)
     val cadence = duration.asStateFlow()
-    fun select(value: ToneDuration) { duration.value = value }
+    private val answerPref = MutableStateFlow(false)
+    private val fillPref = MutableStateFlow(false)
+    val autoAnswer = answerPref.asStateFlow()
+    val autoFill = fillPref.asStateFlow()
+    private fun prefs(context: Context) = context.applicationContext
+        .getSharedPreferences("paymesh_dialer_prefs", Context.MODE_PRIVATE)
+    fun loadPreferences(context: Context) {
+        val p = prefs(context)
+        answerPref.value = p.getBoolean("auto_answer_session", false)
+        fillPref.value = p.getBoolean("auto_fill_ivr", false)
+        duration.value = ToneDuration.values().firstOrNull { it.name == p.getString("dtmf_cadence", null) }
+            ?: ToneDuration.STANDARD
+    }
+    fun setAutoAnswer(context: Context, enabled: Boolean) {
+        if (!enabled) PaymentCallAssist.reset()
+        answerPref.value = enabled
+        prefs(context).edit().putBoolean("auto_answer_session", enabled).apply()
+    }
+    fun setAutoFill(context: Context, enabled: Boolean) {
+        if (!enabled) PaymentCallAssist.reset()
+        fillPref.value = enabled
+        prefs(context).edit().putBoolean("auto_fill_ivr", enabled).apply()
+    }
+    fun select(context: Context, value: ToneDuration) {
+        duration.value = value
+        prefs(context).edit().putString("dtmf_cadence", value.name).apply()
+    }
 
     private var service: PayMeshInCallService? = null
     private val ids = linkedMapOf<Call, String>()
     private var accounts = emptyList<android.telecom.PhoneAccountHandle>()
     private var selected: Call? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val lock = Mutex()
+    internal val lock = Mutex()
+    internal fun canSend(call: Call) = selected === call && ids.size == 1 &&
+        call.compatState() == Call.STATE_ACTIVE && service?.let { DialerRoleHelper.isInAppDialerReady(it) } == true
     private var tone: Job? = null
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) = refresh()
@@ -39,12 +68,14 @@ object InAppCallController {
         if (call !in ids) {
             ids[call] = UUID.randomUUID().toString()
             call.registerCallback(callback)
+            PaymentCallAssist.added(owner, call, ids.size == 1)
         }
         refresh()
     }
 
     internal fun detach(call: Call) {
         if (ids.remove(call) == null) return
+        PaymentCallAssist.removed(call)
         call.unregisterCallback(callback)
         refresh()
     }
@@ -52,7 +83,8 @@ object InAppCallController {
     internal fun clear(owner: PayMeshInCallService) {
         if (owner !== service) return
         service = null
-        ids.keys.forEach { it.unregisterCallback(callback) }
+        if (ids.isNotEmpty()) PaymentCallAssist.reset()
+        ids.keys.forEach { it.unregisterCallback(callback); PaymentCallAssist.removed(it) }
         ids.clear()
         refresh()
         mutable.value = CallUiState()
@@ -82,7 +114,7 @@ object InAppCallController {
             }
             mutable.value = CallUiState(ids.getValue(next), phase, display,
                 details.callDirection == Call.Details.DIRECTION_INCOMING || phase == VoicePhase.RINGING,
-                toneBusy = lock.isLocked, accountLabels = accounts.mapIndexed { index, handle ->
+                autoAnswered = PaymentCallAssist.answered === next, toneBusy = tone?.isActive == true, accountLabels = accounts.mapIndexed { index, handle ->
                     val label = runCatching {
                         service?.getSystemService(TelecomManager::class.java)?.getPhoneAccount(handle)?.label
                     }.getOrNull()
@@ -90,6 +122,7 @@ object InAppCallController {
                 })
             audio(service?.callAudioState)
         }
+        PaymentCallAssist.update(next, mutable.value.id)
         service?.render(mutable.value)
     }
 
@@ -102,6 +135,7 @@ object InAppCallController {
     fun act(token: String?, action: String?) {
         val call = selected ?: return
         if (!mutable.value.allows(token, action)) return
+        if (action == "end" || action == "decline") PaymentCallAssist.reset()
         val ringing = call.compatState() == Call.STATE_RINGING
         when (action) {
             "answer" -> if (ringing) call.answer(VideoProfile.STATE_AUDIO_ONLY)
@@ -131,7 +165,7 @@ object InAppCallController {
     fun tap(id: String, key: Char) {
         val call = selected ?: return
         if (state.value.id != id || !state.value.acceptsTone(key) ||
-            call.compatState() != Call.STATE_ACTIVE || !lock.tryLock()) return
+            call.compatState() != Call.STATE_ACTIVE || PaymentCallAssist.state.value.filling || !lock.tryLock()) return
         if (runCatching { call.playDtmfTone(key) }.isFailure) {
             lock.unlock()
             return
@@ -141,7 +175,7 @@ object InAppCallController {
             try {
                 try { delay(duration.value.millis) }
                 finally { runCatching { call.stopDtmfTone() } }
-                delay(90)
+                delay(if (duration.value == ToneDuration.LONG) 120L else 90L)
             } finally {
                 lock.unlock()
                 mutable.update { it.copy(toneBusy = false) }

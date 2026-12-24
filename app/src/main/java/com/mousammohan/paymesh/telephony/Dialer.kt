@@ -29,22 +29,24 @@ object Dialer {
     }
 
     @JvmOverloads
-    fun payment(context: Context, row: PaymentIntent, number: String, simSlot: Int = -1): Boolean {
+    fun payment(context: Context, row: PaymentIntent, number: String, simSlot: Int = -1, session: String? = null): Boolean {
         val target = BankSession.destination(row, number) ?: return false
-        return service(context, target, simSlot)
+        return place(context, target, simSlot, session)
     }
 
     // Only called after the user presses Call in the standalone dial pad.
     internal fun manual(context: Context, number: String): Boolean =
         number.matches(Regex("[+]?[0-9*#]{1,40}")) && place(context, number, -1)
 
-    private fun place(context: Context, number: String, slot: Int): Boolean {
+    private fun place(context: Context, number: String, slot: Int, session: String? = null): Boolean {
         if (context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) !=
             PackageManager.PERMISSION_GRANTED) return false
         val uri = Uri.fromParts("tel", number, null)
         return runCatching {
             if (DialerRoleHelper.isInAppDialerReady(context)) {
                 val args = Bundle()
+                if (session != null) args.putBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS,
+                    Bundle().apply { putString(SESSION_KEY, session) })
                 if (slot >= 0) {
                     val account = SimInfo.resolvePhoneAccountHandle(context, slot) ?: return false
                     args.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)

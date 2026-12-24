@@ -42,7 +42,7 @@ object CallStyleNotifier {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setContentIntent(open).setStyle(style).setOngoing(true).setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        if (state.incoming) builder.setContentText(CALLER_WARNING)
+        if (state.incoming) builder.setContentText(if (state.autoAnswered) AUTO_NOTICE else CALLER_WARNING)
         if (ringing && (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()))
             builder.setFullScreenIntent(open, true)
         return builder.build().apply {

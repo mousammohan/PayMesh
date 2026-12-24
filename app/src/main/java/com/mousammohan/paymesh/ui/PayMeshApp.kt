@@ -131,6 +131,10 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     var inApp by remember { mutableStateOf(DialerRoleHelper.isInAppDialerReady(context)) }
     val callUi by InAppCallController.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { InAppCallController.loadPreferences(context) }
+    val autoAnswer by InAppCallController.autoAnswer.collectAsStateWithLifecycle()
+    val autoFill by InAppCallController.autoFill.collectAsStateWithLifecycle()
+    val assist by PaymentCallAssist.state.collectAsStateWithLifecycle()
     val cadence by InAppCallController.cadence.collectAsStateWithLifecycle()
     val controls = callUi.takeIf { inApp && it.live }
     val roleAvailable = remember(context) { DialerRoleHelper.buildRoleRequestIntent(context) != null }
@@ -166,7 +170,11 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     DisposableEffect(route, inApp) {
         PayMeshInCallService.embedded = inApp && (route == 8 || route == 16)
-        onDispose { PayMeshInCallService.embedded = false }
+        PaymentCallAssist.paymentVisible = inApp && route == 16
+        onDispose {
+            PaymentCallAssist.paymentVisible = false
+            PayMeshInCallService.embedded = false
+        }
     }
     LaunchedEffect(route, controls?.phase) {
         if (route == 8 && controls?.phase == VoicePhase.ACTIVE) phase = 1
@@ -192,6 +200,10 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     fun back() {
         if (busy) return
+        if (route == 16) {
+            PaymentCallAssist.reset()
+            if (controls != null && !controls.incoming) InAppCallController.act(controls.id, "end")
+        }
         if (route == 6) carrier = prefs.carrier
         if (route == 8 || route == 16) stopWatch()
         if (route in listOf(16, 17, 21)) root()
@@ -327,7 +339,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                     watcher = CallStateWatcher(context) { event ->
                         if (route == 16 && activeId == queued.id) progress = progress.next(event)
                     }.also { it.start() }
-                    val opened = Dialer.payment(context, queued, service, prefs.primarySimSlot)
+                    val session = if (inApp) PaymentCallAssist.arm(context, queued, service) else null
+                    val opened = Dialer.payment(context, queued, service, prefs.primarySimSlot, session)
+                    if (!opened) PaymentCallAssist.reset()
                     withContext(NonCancellable) { repo.handoff(queued.id, opened, matchSms && granted(RECEIVE_SMS)) }
                     if (!opened) {
                         failure = "Android could not open the bank service. Check your mobile connection."
@@ -415,7 +429,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                             style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (draft.qr?.isDynamic == true) Text("Check with the merchant before making a separate mobile transfer.")
-                                    Text("Continue calls the bank. Enter the number and amount on the call keypad when asked. Call charges may apply.",
+                                    if (inApp && autoAnswer) Text("Auto-answer is ON. After a short call, any caller on the same line could hear you within 90 seconds. Caller ID is unverified.")
+                                    if (inApp && autoFill) Text("Continue calls the service and sends 1, mobile and amount on a timer. Verify the prompts and stop if they differ. Call charges may apply.")
+                                    else Text("Continue calls the bank. Enter the number and amount on the call keypad when asked. Call charges may apply.",
                                         style = MaterialTheme.typography.bodySmall)
                                 }, ::send, ::back)
                             16 -> PayingPopupScreen(
@@ -452,7 +468,8 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                         PaymentCallProgress.PIN_HELP -> PaymentCallProgress.ON_CALL
                                         else -> progress
                                     }
-                                }, callState = controls, onContinueWaiting = { root(27) })
+                                }, callState = controls, onContinueWaiting = { PaymentCallAssist.reset(); root(27) },
+                                waitingForCall = assist.waiting, cancelAnswer = { PaymentCallAssist.reset() })
                             17 -> if (txn?.status == TransactionStatus.PAID)
                                 PaymentSuccessScreen(txn, home, { root(26) })
                             18 -> PayPhoneNumberScreen(draft, bank, limit, { manual = true; go(13) }, ::selectContact, ::review, ::back)
@@ -484,7 +501,10 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             28 -> SettingsScreen(state, { picker.launch("image/*") }, { go(29) }, { go(30) },
                                 { go(31) }, { go(32) }, { go(11) }, { go(1) })
                             29 -> BankSimSettingsScreen(state, { go(if (ready) 7 else 6) }, { go(6) }, ::back,
-                                inApp = inApp, cadence = cadence, onTone = InAppCallController::select,
+                                inApp = inApp, cadence = cadence, onTone = { InAppCallController.select(context, it) },
+                                autoAnswerEnabled = autoAnswer, autoFillEnabled = autoFill,
+                                onAutoAnswerChanged = { InAppCallController.setAutoAnswer(context, it) },
+                                onAutoFillChanged = { InAppCallController.setAutoFill(context, it) },
                                 enable = ::requestPhoneRole)
                             30 -> LanguageAlertsScreen(state, { modal = "share" }, ::back)
                             31 -> SecurityPrivacyScreen(state, { value -> update { it.copy(maskAmount = value) } },

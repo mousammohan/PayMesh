@@ -71,7 +71,9 @@ fun BankSimSettingsScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     inApp: Boolean = false, cadence: ToneDuration = ToneDuration.STANDARD,
-    onTone: (ToneDuration) -> Unit = {}, enable: () -> Unit = {}
+    onTone: (ToneDuration) -> Unit = {}, enable: () -> Unit = {},
+    autoAnswerEnabled: Boolean = false, autoFillEnabled: Boolean = false,
+    onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {}
 ) {
     SettingsSubScaffold(title = "Bank & network", onBackClick = onBackClick, modifier = modifier) {
         DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
@@ -82,7 +84,13 @@ fun BankSimSettingsScreen(
                     style = MaterialTheme.typography.bodySmall)
                 if (!inApp) OutlinedButton(onClick = enable) { Text("Enable In-App Call Mode") }
                 else {
-                    Text("Keypad tone duration · This session")
+                    ToggleLine(Icons.Filled.Info, "Auto-answer incoming call",
+                        "After a short payment call, any caller on that line could hear you. One attempt within 90 seconds while this app is open and unlocked. Caller ID is unverified.",
+                        autoAnswerEnabled, onAutoAnswerChanged)
+                    ToggleLine(Icons.Filled.SignalCellularAlt, "Auto-fill mobile & amount into IVR",
+                        "Sends 1, mobile and amount on the outgoing call only. Fixed timing may miss prompts. Listen and stop if they differ.",
+                        autoFillEnabled, onAutoFillChanged)
+                    Text("Keypad tone duration")
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ToneDuration.values().forEach { tone ->
                             androidx.compose.material3.FilterChip(selected = cadence == tone,
