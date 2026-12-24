@@ -32,7 +32,7 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
             status = status, dateBucket = dates.format(date), timestampMillis = p.createdAtMillis,
             dayOfWeekIndex = if (date.toLocalDate() in monday..today) date.dayOfWeek.value - 1 else -1,
             utrRef = p.bankReference ?: "Unavailable",
-            channelLabel = if (p.channel == HandoffChannel.IVR_123PAY) "Bank call" else "Bank menu",
+            channelLabel = "Bank call",
             accountId = 1, note = p.note, localId = p.id, verificationSource = evidence, acceptsMessage = p.status == PaymentStatus.WAITING_CONFIRMATION)
     }
     val week = transactions.filter { it.dayOfWeekIndex >= 0 && it.status != TransactionStatus.FAILED }
@@ -59,5 +59,5 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
         weeklySummary = summary, waitingTransactions = transactions.filter { it.status == TransactionStatus.WAITING },
         recentPaidTransactions = transactions.take(5), settings = PayMeshSettings(
             maskBalanceByDefault = prefs.maskAmount, offlineTxnLimitRupees = prefs.paymentLimit.toLong(),
-            language = Rails.USSD_LANGUAGES.entries.first { it.value == prefs.ussdCode }.key))
+            language = "English"))
 }

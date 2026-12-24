@@ -12,18 +12,18 @@ import java.time.*
 class IntegrationTest {
     private val bank = "State Bank of India"
     private val mobile = PaymentIntent(payee = "9876543210", bankName = bank, amount = Money(15300))
-    private val qr = mobile.copy(channel = HandoffChannel.USSD_99, payee = "vendor@bank", amount = Money(1050))
+    private val qr = mobile.copy(channel = HandoffChannel.IVR_123PAY, payee = "vendor@bank", amount = Money(1050))
 
     @Test fun voiceCallsCanOnlyOpenTheSelectedService() {
         assertEquals("08045163666", BankSession.destination(mobile, "08045163666"))
-        for (service in listOf("112", "9876543210", "08045163666,1", "*99#")) {
+        for (service in listOf("112", "9876543210", "08045163666,1", "*123#")) {
             assertNull(BankSession.destination(mobile, service))
         }
         assertNull(BankSession.destination(mobile.copy(amount = Money(150)), "08045163666"))
     }
 
     @Test fun qrNeverBecomesADialString() {
-        assertNull(BankSession.destination(qr, "*99#"))
+        assertNull(BankSession.destination(qr, "*123#"))
         assertNull(BankSession.destination(qr, "08045163666"))
         assertNull(BankSession.destination(qr.copy(channel = HandoffChannel.IVR_123PAY), "08045163666"))
         assertNull(BankSession.destination(mobile.copy(payee = "9876543210,123"), "08045163666"))
@@ -44,10 +44,10 @@ class IntegrationTest {
 
     @Test fun appSettingsPreservePrivacyAndResetReadinessOnCarrierChange() {
         val saved = AppSettings(carrier = "Jio", bankName = bank, maskAmount = true, paymentLimit = 2500,
-            ussdTested = true, ivrTested = true)
+            ivrTested = true)
         assertEquals(saved, IntentCodec.decodeSettings(IntentCodec.encodeSettings(saved)))
         val updated = saved.copy(carrier = "Airtel").afterChange(saved)
-        assertFalse(updated.ussdTested || updated.ivrTested)
+        assertFalse(updated.ivrTested)
     }
 
     @Test fun historyNoSuccessFromShareOrLegacyRecord() {

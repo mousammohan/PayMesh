@@ -21,7 +21,7 @@ object HandoffComposer {
     }
 
     /**
-     * A dial string for a USSD-style menu, to be opened in the system
+     * A dial string for a provider menu, to be opened in the system
      * dialler for the user to confirm. The service code is configurable
      * because it belongs to the provider, not to PayMesh.
      */
@@ -34,7 +34,6 @@ object HandoffComposer {
         when (intent.channel) {
             HandoffChannel.SMS -> smsBody(intent)
             HandoffChannel.DIAL_STRING -> dialString(intent, serviceCode)
-            HandoffChannel.USSD_99 -> com.mousammohan.paymesh.domain.Rails.USSD_CODE
             HandoffChannel.IVR_123PAY -> com.mousammohan.paymesh.domain.Rails.IVR_NUMBERS.first()
         }
 

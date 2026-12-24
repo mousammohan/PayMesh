@@ -8,9 +8,10 @@ enum class PaymentStatus {
     CONFIRMED, FAILED, CANCELLED, NEEDS_REVIEW, UNVERIFIED, MESSAGE_MATCHED
 }
 
-/** Only USSD_99 and IVR_123PAY are real rails. SMS/DIAL_STRING remain solely
- *  so old stored records decode; the UI never offers them. */
-enum class HandoffChannel { SMS, DIAL_STRING, USSD_99, IVR_123PAY }
+/** IVR_123PAY is the only payment rail. SMS/DIAL_STRING remain solely so
+ *  old stored records decode; the UI never offers them, and records on a
+ *  removed rail decode as IVR_123PAY history. */
+enum class HandoffChannel { SMS, DIAL_STRING, IVR_123PAY }
 enum class PaymentSource { MANUAL, QR_CAMERA, QR_GALLERY, CONTACT }
 
 data class PaymentIntent(

@@ -16,7 +16,7 @@ import org.junit.Test
 class RestartWaitingTest {
     private fun waiting(updated: Long) = PaymentIntent(
         payee = "kirana@okhdfc", amount = Money(25000),
-        channel = HandoffChannel.USSD_99,
+        channel = HandoffChannel.IVR_123PAY,
         status = PaymentStatus.WAITING_CONFIRMATION,
         createdAtMillis = updated, updatedAtMillis = updated,
     )
@@ -47,7 +47,7 @@ class RestartWaitingTest {
 
     @Test fun legacyBareArrayStillDecodes() {
         val legacy = """[{"id":"a","ref":"PM-ABC234","payee":"x@okhdfc","paise":1000,""" +
-            """"channel":"USSD_99","source":"QR_CAMERA","status":"CONFIRMED",""" +
+            """"channel":"REMOVED_RAIL","source":"QR_CAMERA","status":"CONFIRMED",""" +
             """"created":1,"updated":2}]"""
         val back = IntentCodec.decodeAll(legacy).single()
         assertEquals(PaymentStatus.CONFIRMED, back.status)

@@ -1,10 +1,10 @@
-# PayMesh 1.0 for Android · Build 22
+# PayMesh 1.0 for Android · Build 23
 
 PayMesh prepares payment details offline and starts a bank voice call from Android after you tap Continue. It requires mobile signal and a supported bank service. No sign-in, internet permission, accessibility service, overlay or payment credential form in PayMesh.
 
-## Download Build 22 for Android
+## Download Build 23 for Android
 
-[Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Afeat%2Fpayment-progress). Sign in to GitHub, select the latest successful run and download one debug ZIP under Artifacts. Extract the APK on Android 10 or newer. Choose Voice for optional SMS matching or No-SMS for manual message sharing. Unsigned release artifacts require signing before installation.
+[Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Amain). Sign in to GitHub, select the latest successful run and download one debug ZIP under Artifacts. Extract the APK on Android 10 or newer. Choose Voice for optional SMS matching or No-SMS for manual message sharing. Unsigned release artifacts require signing before installation.
 
 Use a test phone and ordinary test calls. Avoid live payments. If Android reports a signature mismatch, keep your existing installation to preserve local history.
 

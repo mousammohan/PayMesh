@@ -46,14 +46,7 @@ class ReviewTest {
         assertTrue(restored.isTerminal)
         assertFalse(restored.isPending)
     }
-    @Test fun shortcutRejectsUnsafeInput() {
-        val prefix = "*99*1*1"
-        val phone = "9876543210"
-        assertEquals("*99*1*1*9876543210*250#", Rails.mobileShortcut(prefix, phone, Money(25000)))
-        assertNull(Rails.mobileShortcut(prefix, phone, Money(25001)))
-        assertNull(Rails.mobileShortcut(prefix, phone, Money(500001)))
-        assertNull(Rails.mobileShortcut(prefix, "$phone@bank", Money(25000)))
-        assertNull(Rails.mobileShortcut("*99*1#*21", phone, Money(25000)))
-        assertNull(Rails.normaliseIndianMobile("$phone@bank"))
+    @Test fun mobileNormaliseRejectsVpa() {
+        assertNull(Rails.normaliseIndianMobile("9876543210@bank"))
     }
 }

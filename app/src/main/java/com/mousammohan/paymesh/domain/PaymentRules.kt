@@ -7,7 +7,6 @@ object PaymentRules {
         val mobile = Rails.normaliseIndianMobile(row.payee) == row.payee
         when (row.channel) {
             HandoffChannel.IVR_123PAY -> if (!mobile) return null
-            HandoffChannel.USSD_99 -> if (!mobile && !UpiQrParser.isValidVpa(row.payee)) return null
             else -> return null
         }
         var ref = row.reference

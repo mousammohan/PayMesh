@@ -10,19 +10,19 @@ import org.junit.Test
 
 class PaymentGuideTest {
 
-    @Test fun ussdGuideStepsCopyAndSafety() {
+    @Test fun guideStepsCopyAndSafety() {
         val guide = PaymentGuides.forPayment(
-            HandoffChannel.USSD_99, "kirana@okhdfc", "Kirana Store", Money.parse("250.50")!!,
+            HandoffChannel.IVR_123PAY, "9876543210", "Kirana Store", Money.ofRupees(250),
         )
-        assertEquals("QR Pay · *99#", guide.railLabel)
-        assertEquals("₹250.50", guide.amountDisplay)
-        assertEquals("250.50", guide.amountCopyValue)
+        assertEquals("Phone Pay · 123PAY", guide.railLabel)
+        assertEquals("₹250", guide.amountDisplay)
+        assertEquals("250", guide.amountCopyValue)
         assertEquals("Kirana Store", guide.payeeDisplay)
-        assertEquals("kirana@okhdfc", guide.payeeCopyValue)
-        assertEquals(3, guide.steps.size)
-        assertTrue(guide.steps.any { it.copyValue == "kirana@okhdfc" && it.copyLabel == "Copy UPI ID" })
-        assertTrue(guide.steps.any { it.copyValue == "250.50" && it.copyLabel == "Copy amount" })
-        assertTrue(guide.steps.any { it.detail.contains("PIN in the bank menu only") })
+        assertEquals("9876543210", guide.payeeCopyValue)
+        assertEquals(4, guide.steps.size)
+        assertTrue(guide.steps.any { it.copyValue == "9876543210" && it.copyLabel == "Copy number" })
+        assertTrue(guide.steps.any { it.copyValue == "250" && it.copyLabel == "Copy amount" })
+        assertTrue(guide.steps.any { it.detail.contains("PIN on the bank call only") })
         assertTrue(guide.steps.last().detail.contains("bank SMS"))
         assertTrue(guide.safetyLine.contains("PayMesh never sees it"))
     }
@@ -41,7 +41,7 @@ class PaymentGuideTest {
     }
 
     @Test fun guideNeverAsksPinInPayMesh() {
-        for (channel in listOf(HandoffChannel.USSD_99, HandoffChannel.IVR_123PAY)) {
+        for (channel in listOf(HandoffChannel.IVR_123PAY)) {
             val guide = PaymentGuides.forPayment(channel, "ab@okbank", "AB", Money.ofRupees(10))
             val all = guide.steps.joinToString(" ") { "${it.title} ${it.detail}" } + guide.safetyLine
             assertFalse(all.contains("enter your UPI PIN in PayMesh", ignoreCase = true))
@@ -52,7 +52,7 @@ class PaymentGuideTest {
 
     @Test fun stepIndexClamps() {
         val guide = PaymentGuides.forPayment(
-            HandoffChannel.USSD_99, "ab@okbank", "", Money.ofRupees(10),
+            HandoffChannel.IVR_123PAY, "ab@okbank", "", Money.ofRupees(10),
         )
         assertEquals(0, guide.clampIndex(-3))
         assertEquals(guide.steps.lastIndex, guide.clampIndex(99))

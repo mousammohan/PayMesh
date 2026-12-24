@@ -12,7 +12,7 @@ import org.junit.Test
 class CodecTest {
     @Test fun intentRoundTrip() {
         val intent = PaymentIntent(payee = "kirana@okhdfc", payeeName = "Kirana Store",
-            amount = Money.parse("250.50")!!, channel = HandoffChannel.USSD_99,
+            amount = Money.parse("250.50")!!, channel = HandoffChannel.IVR_123PAY,
             status = PaymentStatus.CONFIRMED, bankReference = "123456789012")
         val back = IntentCodec.decodeAll(IntentCodec.encodeAll(listOf(intent))).single()
         assertEquals(intent.id, back.id); assertEquals(intent.reference, back.reference)
@@ -20,9 +20,9 @@ class CodecTest {
         assertEquals("123456789012", back.bankReference)
     }
     @Test fun settingsRoundTrip() {
-        val s = AppSettings(bankName = "HDFC Bank", ussdTested = true, primarySimSlot = 0)
+        val s = AppSettings(bankName = "HDFC Bank", ivrTested = true, primarySimSlot = 0)
         val back = IntentCodec.decodeSettings(IntentCodec.encodeSettings(s))
-        assertEquals("HDFC Bank", back.bankName); assertEquals(true, back.ussdTested)
+        assertEquals("HDFC Bank", back.bankName); assertEquals(true, back.ivrTested)
         assertEquals(0, back.primarySimSlot)
     }
     @Test fun emptyDecodes() {

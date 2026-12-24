@@ -220,7 +220,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     fun finishSetup() = runTask {
         repo.updateSettings { it.copy(onboardingDone = true, disclaimerAccepted = true,
-            setupSkipped = !it.ussdTested && !it.ivrTested) }
+            setupSkipped = !it.ivrTested) }
         root()
     }
     fun loadContacts() = runTask {
@@ -289,8 +289,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     fun send() {
         if (busy) return
-        val scan = draft.source == PaySource.QR
-        if (!ready || !(if (scan) prefs.ussdTested else prefs.ivrTested)) {
+        if (!ready || !prefs.ivrTested) {
             error = "Finish setup for this payment method before starting a bank session."
             go(if (ready) 7 else 6)
             return
@@ -390,9 +389,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             1 -> OnboardingScreen(state, { _, _ -> go(6) })
                             6 -> SetupBankCarrierScreen(bank, carrier, { carrier = it },
                                 { name, _, _, network -> bankPicked(name, network) }, { go(22) }, ::back)
-                            7 -> SetupPaymentsScreen(bank, carrier, prefs.ussdTested, prefs.ivrTested,
+                            7 -> SetupPaymentsScreen(bank, carrier, prefs.ivrTested, prefs.ivrTested,
                                 { setup(true) }, { setup(false) },
-                                { if (prefs.ussdTested || prefs.ivrTested) finishSetup() else setup(true) },
+                                { if (prefs.ivrTested) finishSetup() else setup(true) },
                                 ::finishSetup, ::back)
                             8 -> SetupCallingFullScreenPopup(bank, carrier,
                                 if (setupScan) "Scan and pay" else "Pay a contact", phase,
@@ -580,8 +579,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             "ready" -> if (phase == 2) {
                                 stopWatch()
                                 runTask {
-                                    repo.updateSettings { it.copy(ussdTested = it.ussdTested || setupScan,
-                                        ivrTested = it.ivrTested || !setupScan, setupSkipped = false) }
+                                    repo.updateSettings { it.copy(ivrTested = true, setupSkipped = false) }
                                     back()
                                 }
                             }
