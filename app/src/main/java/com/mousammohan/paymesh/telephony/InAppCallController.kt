@@ -20,18 +20,25 @@ object InAppCallController {
     val state = mutable.asStateFlow()
     private val duration = MutableStateFlow(ToneDuration.STANDARD)
     val cadence = duration.asStateFlow()
-    private val answerPref = MutableStateFlow(false)
-    private val fillPref = MutableStateFlow(false)
+    private val answerPref = MutableStateFlow(true)
+    private val fillPref = MutableStateFlow(true)
     val autoAnswer = answerPref.asStateFlow()
     val autoFill = fillPref.asStateFlow()
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences("paymesh_dialer_prefs", Context.MODE_PRIVATE)
     fun loadPreferences(context: Context) {
         val p = prefs(context)
-        answerPref.value = p.getBoolean("auto_answer_session", false)
-        fillPref.value = p.getBoolean("auto_fill_ivr", false)
+        answerPref.value = p.getBoolean("auto_answer_session", true)
+        fillPref.value = p.getBoolean("auto_fill_ivr", true)
+        disclosurePref.value = p.getBoolean("dialer_disclosure_accepted", false)
         duration.value = ToneDuration.values().firstOrNull { it.name == p.getString("dtmf_cadence", null) }
             ?: ToneDuration.STANDARD
+    }
+    private val disclosurePref = MutableStateFlow(false)
+    val disclosureAccepted = disclosurePref.asStateFlow()
+    fun acceptDisclosure(context: Context) {
+        disclosurePref.value = true
+        prefs(context).edit().putBoolean("dialer_disclosure_accepted", true).apply()
     }
     fun setAutoAnswer(context: Context, enabled: Boolean) {
         if (!enabled) PaymentCallAssist.reset()

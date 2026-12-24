@@ -134,6 +134,8 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     LaunchedEffect(Unit) { InAppCallController.loadPreferences(context) }
     val autoAnswer by InAppCallController.autoAnswer.collectAsStateWithLifecycle()
     val autoFill by InAppCallController.autoFill.collectAsStateWithLifecycle()
+    val disclosureAccepted by InAppCallController.disclosureAccepted.collectAsStateWithLifecycle()
+    var showDisclosure by remember { mutableStateOf(false) }
     val assist by PaymentCallAssist.state.collectAsStateWithLifecycle()
     val cadence by InAppCallController.cadence.collectAsStateWithLifecycle()
     val controls = callUi.takeIf { inApp && it.live }
@@ -295,9 +297,13 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         // Inbuilt dialpad is mandatory for payments (new and old users):
         // Android still requires the user to grant ROLE_DIALER in the
         // system dialog; PayMesh cannot force it. Explore stays open.
-        if (!systemPhone && !DialerRoleHelper.isInAppDialerReady(context)) {
+        if (!disclosureAccepted) {
+            showDisclosure = true
+            return
+        }
+        if (!DialerRoleHelper.isInAppDialerReady(context)) {
             inApp = false
-            error = "Set PayMesh as your default phone app to pay with the inbuilt dialpad, or choose Use System Phone. Android will ask you to confirm the role."
+            error = "Payment cannot continue: PayMesh must be your default phone app. Tap Enable In-App Call Mode, or unlock it in App Info / Default Apps. Android will ask you to confirm the role."
             requestPhoneRole()
             return
         }
@@ -553,31 +559,42 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             TextButton(onClick = {
                                 roleHelp = false
                                 systemPhone = true
+                                error = "Using the system phone app: payment cannot continue in PayMesh until PayMesh is set as your default phone app. You can still explore the app."
                             }) { Text("Use System Phone") }
                         }
                     })
             } else if (error != null) {
                 AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },
                     confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } })
-            } else if (!choiceMade && roleAvailable && !inApp && !callUi.live) {
+            } else if ((!disclosureAccepted && !choiceMade && !callUi.live) || showDisclosure) {
                 AlertDialog(
                     onDismissRequest = {},
                     properties = androidx.compose.ui.window.DialogProperties(
                         dismissOnBackPress = false, dismissOnClickOutside = false
                     ),
-                    modifier = Modifier.testTag("startup_phone_choice"),
-                    title = { Text("Use PayMesh as your phone app?") },
+                    modifier = Modifier.testTag("dialer_disclosure"),
+                    title = { Text("Before you pay with PayMesh") },
                     text = {
-                        Text("PayMesh will handle all incoming and outgoing calls, including personal calls. You can switch back in Android Settings at any time.")
+                        Text("PayMesh must be your default Phone app to pay. Android will ask you to confirm; without this permission, payment cannot continue (you can still explore the app).\n\n" +
+                            "Auto-answer is ON: during a 90-second payment session after Continue, PayMesh answers one incoming call automatically. Any caller in that window could be answered, and caller ID is unverified. It disarms after one answer, timeout or cancel, and never answers outside a payment session.\n\n" +
+                            "Auto-fill is ON: on the bank call PayMesh sends only the menu digit, the recipient mobile number and the amount you confirmed. You can stop it any time.\n\n" +
+                            "When the bank voice asks for a PIN, you press it yourself on the generic inbuilt dialpad. PayMesh never stores, logs or sends your PIN.\n\n" +
+                            if (voice) "SMS matching stays opt-in per payment." else "This build has no SMS permission; bank messages can be shared manually.")
                     },
                     confirmButton = {
                         Button(onClick = {
+                            InAppCallController.acceptDisclosure(context)
+                            showDisclosure = false
                             choiceMade = true
-                            requestPhoneRole()
-                        }) { Text("Set PayMesh as default") }
+                            if (!DialerRoleHelper.isInAppDialerReady(context)) requestPhoneRole()
+                        }) { Text("Accept and continue") }
                     },
                     dismissButton = {
-                        TextButton(onClick = { choiceMade = true }) { Text("Keep current phone app") }
+                        TextButton(onClick = {
+                            showDisclosure = false
+                            choiceMade = true
+                            error = "Payment cannot continue without this permission. You can still explore PayMesh, and accept later from the payment screen."
+                        }) { Text("Not now") }
                     }
                 )
             } else if (body != null) {

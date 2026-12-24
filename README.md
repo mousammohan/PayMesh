@@ -1,14 +1,14 @@
-# PayMesh 1.0 for Android · Build 23
+# PayMesh 1.0 for Android · Build 24
 
 PayMesh prepares payment details offline and starts a bank voice call from Android after you tap Continue. It requires mobile signal and a supported bank service. No sign-in, internet permission, accessibility service, overlay or payment credential form in PayMesh.
 
-## Download Build 23 for Android
+## Download Build 24 for Android
 
 [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Amain). Sign in to GitHub, select the latest successful run and download one debug ZIP under Artifacts. Extract the APK on Android 10 or newer. Choose Voice for optional SMS matching or No-SMS for manual message sharing. Unsigned release artifacts require signing before installation.
 
 Use a test phone and ordinary test calls. Avoid live payments. If Android reports a signature mismatch, keep your existing installation to preserve local history.
 
-## Optional In-App Call Mode
+## Mandatory In-App Call Mode (Build 24)
 
 On each fresh launch, new and existing users must choose **Set PayMesh as default** or **Keep current phone app** if the phone role is available and PayMesh does not hold it. Returning from the background does not repeat the prompt. You can also use **Settings → Bank & network → Enable In-App Call Mode**. Allow notifications for incoming call alerts. Android asks which app should manage all voice calls. Declining keeps your existing phone app. To switch back, use Android Settings → Apps → Default apps → Phone app. On Android 14, check full-screen notification access if the incoming screen fails to appear while locked.
 
@@ -16,7 +16,7 @@ When PayMesh is the default phone app, tap **Continue to answer** once to pick u
 
 ### Experimental call assistance
 
-Both switches start off in Bank & network. Test on a controlled line before enabling either. The 90-second window starts at payment launch. After a short outgoing call (under 12 seconds active, incomplete sequence), auto-answer can open the microphone to **any caller** on the same phone account while the payment screen is visible and the device is unlocked. The first incoming attempt consumes the window. Caller ID is unverified. Use Cancel auto-answer to disarm it.
+Auto-answer and auto-fill are ON by default for fresh installs (an explicitly stored off choice is kept) and can be turned off in Bank & network. Before the first payment PayMesh shows a disclosure and requires acceptance plus the default Phone app role; without that permission payment Continue is blocked (exploring the app stays open). Test on a controlled line first. The 90-second window starts at payment launch. After a short outgoing call (under 12 seconds active, incomplete sequence), auto-answer can open the microphone to **any caller** on the same phone account while the payment screen is visible and the device is unlocked. The first incoming attempt consumes the window. Caller ID is unverified. Use Cancel auto-answer to disarm it.
 
 Auto-fill uses fixed delays on the original outgoing call only. It sends menu 1, mobile and whole rupees, then stops. If Android omits the launch token or the destination changes, use the manual keypad. Never rely on timing to identify an IVR prompt. Stop if the menu differs. Send Next advances a wait. Send Mobile and Send Amount interrupt the sequence and send only the selected field. No automated tones are sent to callbacks.
 
