@@ -33,6 +33,7 @@ data class PaymentIntent(
     val manuallyConfirmed: Boolean = false,
     // Older builds allowed pasted messages to set CONFIRMED without provenance.
     val receivedSmsMatch: Boolean = false,
+    val bankName: String = "",
 ) {
     val displayStatus: PaymentStatus get() =
         if (status == PaymentStatus.CONFIRMED && (!receivedSmsMatch || manuallyConfirmed))

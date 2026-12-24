@@ -21,7 +21,7 @@ launch_and_check() {
     return 1
 }
 
-for flavor in sms noSms; do
+for flavor in voice noSms; do
     pkg=com.mousammohan.paymesh
     if [[ "$flavor" == noSms ]]; then pkg+=.nosms; fi
     if adb shell pm path "$pkg" | grep -q '^package:'; then
@@ -29,7 +29,7 @@ for flavor in sms noSms; do
         exit 1
     fi
     adb install "app/build/outputs/apk/$flavor/debug/app-$flavor-debug.apk"
-    launch_and_check 'Offline UPI'
+    launch_and_check 'PayMesh'
     adb shell am force-stop "$pkg"
     store=files/datastore/paymesh_store.preferences_pb
     adb shell "run-as $pkg sh -c 'echo invalid > $store'"

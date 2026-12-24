@@ -7,7 +7,11 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import kotlin.system.exitProcess
 
-class PayMeshApplication : Application() {
+class PayMeshApplication : Application(), androidx.camera.core.CameraXConfig.Provider {
+    override fun getCameraXConfig(): androidx.camera.core.CameraXConfig =
+        androidx.camera.camera2.Camera2Config.defaultConfig()
+
+
     override fun onCreate() {
         super.onCreate()
         // Never show the system "closed because this app has a bug"

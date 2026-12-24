@@ -4,6 +4,7 @@ import com.mousammohan.paymesh.sms.ConfirmationParser
 import com.mousammohan.paymesh.sms.ConfirmationResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConfirmationParserTest {
@@ -105,6 +106,20 @@ class ConfirmationParserTest {
         assertEquals(false, ConfirmationParser.isPlausibleRrn("699945678901"))
         assertEquals(false, ConfirmationParser.isPlausibleRrn("123"))
     }
+    @Test fun multipleTransactionAmountsAreAmbiguous() {
+        assertEquals(ConfirmationResult.Unrecognised, ConfirmationParser.parse(
+            "Rs 250 debited to first@bank. Rs 500 debited to shop@bank. RRN 612345678901"))
+        assertNull(ConfirmationParser.extractAmount("Rs 250 paid; Rs 250 transferred"))
+    }
+
+    @Test fun negatedOrIncompleteDebitIsNotSuccess() {
+        listOf("not yet debited", "has not been debited", "not yet been debited",
+            "unable to debit", "not yet successful").forEach { status ->
+            assertEquals(status, ConfirmationResult.Unrecognised,
+                ConfirmationParser.parse("Rs 250 $status to shop@bank. RRN 612345678901"))
+        }
+    }
+
     @Test fun failurePayeeNotAbsorbed() {
         val result = ConfirmationParser.parse("Rs 200 paid to Kirana Store has failed")
         assertTrue(result is ConfirmationResult.Failure)

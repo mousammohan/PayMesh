@@ -15,6 +15,13 @@ class IntegrityTest {
     private val time = waiting.updatedAtMillis
     private val body = "Rs 123 debited to shop@bank. UTR 612345678901"
 
+    @Test fun onlyConfiguredServicesAllowDirectCalls() {
+        Rails.IVR_NUMBERS.forEach { assertTrue(Rails.canCallService(it)) }
+        listOf("9876543210", "*99#", "112", Rails.IVR_NUMBERS.first() + ",123").forEach {
+            assertFalse(Rails.canCallService(it))
+        }
+    }
+
     @Test fun states() {
         for (s in PaymentIntent.TERMINAL) for (t in PaymentStatus.entries) assertFalse(PaymentRules.allowed(s,t))
         assertFalse(PaymentRules.allowed(PaymentStatus.QUEUED,PaymentStatus.CONFIRMED))

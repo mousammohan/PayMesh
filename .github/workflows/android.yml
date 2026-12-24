@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Test and build both Android editions
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -41,13 +42,33 @@ jobs:
           fi
           chmod +x ./gradlew
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Run unit tests for both editions
+        run: ./gradlew :app:testNoSmsDebugUnitTest :app:testVoiceDebugUnitTest --stacktrace
 
-      - name: Upload debug APK
+      - name: Build both debug APKs
+        run: ./gradlew :app:assembleNoSmsDebug :app:assembleVoiceDebug --stacktrace
+
+      - name: Upload No-SMS debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: PayMesh-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: PayMesh-nosms-debug
+          path: app/build/outputs/apk/noSms/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Voice debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: PayMesh-voice-debug
+          path: app/build/outputs/apk/voice/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload unit-test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: PayMesh-unit-test-reports
+          path: app/build/test-results/**/TEST-*.xml
+          if-no-files-found: warn
           retention-days: 14

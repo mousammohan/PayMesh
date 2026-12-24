@@ -24,9 +24,15 @@ object QrDecoder {
     fun decodeYuv(data: ByteArray, width: Int, height: Int): String? {
         // Try normal, inverted and rotated frames: camera orientation and
         // dark QR stickers were causing missed scans on real phones.
-        val attempts = listOf(data to (width to height), invert(data) to (width to height),
-            rotate90(data, width, height) to (height to width))
-        for ((bytes, dims) in attempts) {
+        if (width <= 0 || height <= 0 || width.toLong() * height != data.size.toLong() ||
+            data.size > 4_194_304) return null
+        for (attempt in 0..2) {
+            val bytes = when (attempt) {
+                0 -> data
+                1 -> invert(data)
+                else -> rotate90(data, width, height)
+            }
+            val dims = if (attempt == 2) height to width else width to height
             val text = runCatching {
                 val source = PlanarYUVLuminanceSource(bytes, dims.first, dims.second, 0, 0, dims.first, dims.second, false)
                 reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text

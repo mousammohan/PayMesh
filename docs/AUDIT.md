@@ -1,3 +1,5 @@
+> Historical document from the base repository. Consult TEST_REPORT.md for the current build and limitations.
+
 # PayMesh engineering audit
 
 The 66 entries below retain the supplied wording. Each quoted block is a prior allegation and requested change. The assessment immediately below it describes the actual code, severity and evidence. Findings were validated against GitHub main at 0b711b4, with startup recovery already introduced in de6e7ed. Static inspection alone does not establish device behavior.

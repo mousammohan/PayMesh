@@ -1,4 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PayMesh</string>
+    <string name="offline_badge_label">No internet needed</string>
+    <string name="ready_status_label">Ready</string>
+    <string name="available_balance_label">Available balance</string>
+    <string name="refresh_action">Refresh</string>
+    <string name="action_scan_qr">Scan QR</string>
+    <string name="action_contact">Contact</string>
+    <string name="action_balance">Balance</string>
+    <string name="action_mini">Mini</string>
+    <string name="this_week_title">This week</string>
+    <string name="pay_contact_title">Pay contact</string>
+    <string name="pay_contact_subtitle">Number or UPI</string>
+    <string name="check_status_label">Check status</string>
+    <string name="recent_payments_title">Recent payments</string>
+    <string name="see_all_action">See all</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_balance">Balance</string>
+    <string name="nav_settings">Settings</string>
 </resources>
