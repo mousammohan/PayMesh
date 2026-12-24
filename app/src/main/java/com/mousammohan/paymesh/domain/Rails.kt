@@ -11,6 +11,8 @@ object Rails {
     // Widely listed 123PAY IVR numbers; some banks list their own. The user
     // can change the number in Settings and should verify it with their bank.
     val IVR_NUMBERS = listOf("08045163666", "08045163581", "6366200200", "9188123123")
+    fun canCallService(number: String) = number in IVR_NUMBERS && number.matches(Regex("[0-9]{10,11}"))
+
     const val CHARGES_NOTE = "*99# USSD charges are nil since TRAI's 2022 amendment. IVR call charges are not officially nil; check with your bank/operator."
     const val IVR_VERIFY_NOTE = "123PAY uses shared NPCI IVR numbers (9188123123 is PNB's). Speak your bank name on the call; verify at call time, support varies by bank."
     /** Direct *99# language codes, skipping the language menu. */

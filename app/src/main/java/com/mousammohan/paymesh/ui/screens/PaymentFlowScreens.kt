@@ -1,0 +1,625 @@
+package com.mousammohan.paymesh.ui.screens
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mousammohan.paymesh.data.model.BankAccountEntity
+import com.mousammohan.paymesh.data.model.ConfirmationMode
+import com.mousammohan.paymesh.data.model.PaySource
+import com.mousammohan.paymesh.data.model.PendingPaymentDraft
+import com.mousammohan.paymesh.data.model.TransactionEntity
+import com.mousammohan.paymesh.data.model.computeInitials
+import com.mousammohan.paymesh.data.model.formatInr
+import com.mousammohan.paymesh.ui.components.DarkBorderedCard
+import com.mousammohan.paymesh.ui.components.MonogramAvatar
+import com.mousammohan.paymesh.ui.components.PayMeshBackButton
+import com.mousammohan.paymesh.ui.components.PayMeshCapsuleButton
+import com.mousammohan.paymesh.ui.components.PayMeshOutlinedPillButton
+import com.mousammohan.paymesh.ui.theme.AmberPeach
+import com.mousammohan.paymesh.ui.theme.AmberPeachBright
+import com.mousammohan.paymesh.ui.theme.BronzeBadgeBg
+import com.mousammohan.paymesh.ui.theme.CardSurface
+import com.mousammohan.paymesh.ui.theme.CardSurfaceInset
+import com.mousammohan.paymesh.ui.theme.ErrorBg
+import com.mousammohan.paymesh.ui.theme.ErrorCoral
+import com.mousammohan.paymesh.ui.theme.HairlineBorder
+import com.mousammohan.paymesh.ui.theme.HeroBurntAmber
+import com.mousammohan.paymesh.ui.theme.HeroCopperGlow
+import com.mousammohan.paymesh.ui.theme.JetBrainsMono
+import com.mousammohan.paymesh.ui.theme.MintPillBg
+import com.mousammohan.paymesh.ui.theme.MintPillBorder
+import com.mousammohan.paymesh.ui.theme.MintReady
+import com.mousammohan.paymesh.ui.theme.ObsidianBg
+import com.mousammohan.paymesh.ui.theme.PlusJakartaSans
+import com.mousammohan.paymesh.ui.theme.TextMuted
+import com.mousammohan.paymesh.ui.theme.TextPrimary
+import com.mousammohan.paymesh.ui.theme.TextSecondary
+
+/** Screen 14: After Scan (Payee verified + amount + wrapping rupee chips + sticky Continue) */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AfterScanScreen(
+    draft: PendingPaymentDraft,
+    activeAccount: BankAccountEntity?,
+    offlineLimitRupees: Long,
+    onContinue: (PendingPaymentDraft) -> Unit,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var recipient by remember(draft.payeePhone) { mutableStateOf(draft.payeePhone) }
+    var amountText by remember(draft.amountRupees) {
+        mutableStateOf(draft.fixedPaise?.let { java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() } ?: draft.amountRupees.takeIf { it > 0 }?.toString().orEmpty())
+    }
+    var note by remember(draft.note) { mutableStateOf(draft.note) }
+    var warning by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = 540.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PayMeshBackButton(onClick = onBackClick, testTag = "after_scan_back")
+                Spacer(modifier = Modifier.width(12.dp))
+                Text("Pay merchant", style = MaterialTheme.typography.titleLarge.copy(fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold))
+            }
+
+            // Payee card
+            DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MonogramAvatar(initials = computeInitials(draft.payeeName), size = 48.dp, filledAmber = true)
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(draft.payeeName.ifEmpty { "Merchant" }, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = draft.payeeUpi,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono, color = AmberPeach)
+                        )
+                    }
+                }
+            }
+
+            Text("Bank calls require the recipient’s UPI-linked number. Verify it with the recipient before continuing.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = recipient,
+                onValueChange = { recipient = it.take(32); warning = null },
+                label = { Text("Recipient mobile number") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            // Amount card
+            DarkBorderedCard(cornerRadius = 26.dp, backgroundColor = CardSurface) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(if (draft.fixedPaise == null) "Amount in whole rupees" else "Amount from QR", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("₹", style = MaterialTheme.typography.displayLarge.copy(color = AmberPeach, fontSize = 38.sp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        BasicTextField(
+                            readOnly = draft.fixedPaise != null,
+                            value = amountText,
+                            onValueChange = { raw ->
+                                amountText = raw.filter(Char::isDigit).take(6)
+                                warning = null
+                            },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, color = TextPrimary),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            cursorBrush = SolidColor(AmberPeach),
+                            decorationBox = { inner ->
+                                if (amountText.isEmpty()) {
+                                    Text("0", style = MaterialTheme.typography.displayLarge.copy(fontSize = 42.sp, color = TextMuted.copy(alpha = 0.4f)))
+                                }
+                                inner()
+                            },
+                            modifier = Modifier.testTag("after_scan_amount_input")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    if (draft.fixedPaise == null) FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(50L, 100L, 200L, 500L, 1000L).forEach { chip ->
+                            val selected = amountText == chip.toString()
+                            Surface(
+                                onClick = {
+                                    amountText = chip.toString()
+                                    warning = null
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) BronzeBadgeBg else CardSurfaceInset,
+                                border = BorderStroke(1.dp, if (selected) AmberPeach else HairlineBorder)
+                            ) {
+                                Text(
+                                    text = "₹$chip",
+                                    style = MaterialTheme.typography.labelLarge.copy(color = if (selected) AmberPeach else TextSecondary),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Note (optional)") },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = CardSurface,
+                    unfocusedContainerColor = CardSurface,
+                    focusedBorderColor = AmberPeach,
+                    unfocusedBorderColor = HairlineBorder,
+                    cursorColor = AmberPeach
+                )
+            )
+
+            if (warning != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ErrorBg,
+                    border = BorderStroke(1.dp, ErrorCoral.copy(alpha = 0.45f))
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = ErrorCoral, modifier = Modifier.size(18.dp))
+                        Text(warning!!, style = MaterialTheme.typography.bodySmall.copy(color = ErrorCoral))
+                    }
+                }
+            }
+        }
+
+        // Sticky bottom Continue CTA
+        Surface(
+            color = ObsidianBg.copy(alpha = 0.96f),
+            border = BorderStroke(1.dp, HairlineBorder.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PayMeshCapsuleButton(
+                    label = "Continue",
+                    onClick = {
+                        val amt = amountText.toLongOrNull() ?: 0L
+                        val mobile = com.mousammohan.paymesh.domain.Rails.normaliseIndianMobile(recipient)
+                        when {
+                            mobile == null -> warning = "Enter the verified mobile number."
+                            draft.fixedPaise != null && draft.fixedPaise % 100L != 0L -> warning = "Calls require whole rupees. Ask the merchant for another method."
+                            draft.fixedPaise != null && draft.fixedPaise > offlineLimitRupees * 100 -> warning = "Above the ₹$offlineLimitRupees payment limit."
+                            draft.fixedPaise == null && amt !in 1..offlineLimitRupees -> warning = "Enter ₹1 to ₹$offlineLimitRupees."
+                            else -> onContinue(draft.copy(payeePhone = mobile, amountRupees = amt, note = note.trim(), source = PaySource.QR))
+                        }
+                    },
+                    modifier = Modifier.widthIn(max = 540.dp),
+                    testTag = "after_scan_continue_button"
+                )
+            }
+        }
+    }
+}
+
+/** Screens 15 & 20: Confirm Payment / Confirm Contact Payment (no dialpad codes, no in-app PIN) */
+@Composable
+fun ConfirmPaymentScreen(
+    draft: PendingPaymentDraft,
+    activeAccount: BankAccountEntity?,
+    confirmationMode: ConfirmationMode,
+    onSwitchBankClick: () -> Unit,
+    routeLabel: String,
+    options: @Composable () -> Unit,
+    onConfirmAndCall: () -> Unit,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isContact = draft.source != PaySource.QR
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 540.dp).weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PayMeshBackButton(onClick = onBackClick, testTag = "confirm_pay_back")
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = if (isContact) "Confirm contact payment" else "Confirm payment",
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+                )
+            }
+
+            // Big centered review card
+            DarkBorderedCard(cornerRadius = 28.dp, backgroundColor = CardSurface) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MonogramAvatar(initials = computeInitials(draft.payeeName.ifEmpty { draft.payeePhone }), size = 56.dp, filledAmber = true)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(draft.payeeName.ifEmpty { draft.payeePhone }, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = if (draft.payeePhone.isNotBlank()) "+91 ${draft.payeePhone}" else draft.payeeUpi,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono, color = AmberPeach)
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = formatInr(draft.fixedPaise ?: draft.amountRupees * 100L),
+                        style = MaterialTheme.typography.displayLarge.copy(fontFamily = PlusJakartaSans, fontSize = 44.sp)
+                    )
+                    if (draft.note.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text("Note: ${draft.note}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    }
+                }
+            }
+
+            // Paying account selector
+            Surface(
+                onClick = onSwitchBankClick,
+                shape = RoundedCornerShape(20.dp),
+                color = CardSurface,
+                border = BorderStroke(1.dp, HairlineBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.AccountBalance, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(activeAccount?.shortChipLabel ?: "Select bank", style = MaterialTheme.typography.titleSmall)
+                        Text(routeLabel, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    }
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Switch bank", tint = TextSecondary)
+                }
+            }
+
+            // Bank PIN safety assurance (never asks/stores PIN inside app)
+            DarkBorderedCard(cornerRadius = 20.dp, backgroundColor = CardSurfaceInset) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(Icons.Filled.Shield, contentDescription = null, tint = MintReady, modifier = Modifier.size(20.dp))
+                    Column {
+                        Text(
+                            text = "Enter UPI PIN only with your bank",
+                            style = MaterialTheme.typography.titleSmall.copy(color = MintReady)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Check the recipient and amount with the bank. Only enter or confirm a PIN in a trusted bank session you started. Never give it to a caller.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            options()
+            PayMeshCapsuleButton(
+                label = "Continue",
+                onClick = onConfirmAndCall,
+                testTag = "confirm_pay_auto_call_button"
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}
+
+
+@Composable
+fun PayingPopupScreen(
+    statusText: String,
+    onWaiting: () -> Unit,
+    onPaste: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.size(128.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.fillMaxSize(), color = AmberPeach,
+                strokeWidth = 5.dp, trackColor = BronzeBadgeBg
+            )
+            com.mousammohan.paymesh.ui.components.PayMeshLogoMark(size = 64.dp)
+        }
+        Spacer(Modifier.height(32.dp))
+        Text(statusText, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+        Text("Do not pay again until you check your bank.", color = TextSecondary, textAlign = TextAlign.Center)
+        Spacer(Modifier.weight(1f))
+        PayMeshCapsuleButton(label = "Continue", onClick = onWaiting)
+        Spacer(Modifier.height(12.dp))
+        PayMeshOutlinedPillButton(label = "Review bank message", onClick = onPaste)
+    }
+}
+
+/** Screen 17: Payment Success */
+@Composable
+fun PaymentSuccessScreen(
+    transaction: TransactionEntity?,
+    onDoneClick: () -> Unit,
+    onViewDetailsClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val scale by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0.7f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "successScale"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .scale(scale)
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(MintPillBg)
+                    .border(2.dp, MintPillBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = "Payment successful", tint = MintReady, modifier = Modifier.size(42.dp))
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text("Payment successful", style = MaterialTheme.typography.headlineSmall.copy(color = MintReady))
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = formatInr(transaction?.amountPaise ?: 0L),
+                style = MaterialTheme.typography.displayLarge.copy(fontFamily = PlusJakartaSans, fontSize = 46.sp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("to ${transaction?.counterpartyName ?: "Payee"}", style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+            Spacer(modifier = Modifier.height(26.dp))
+
+            DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    InfoLine("Status", transaction?.verificationSource ?: "Incoming bank SMS matched", valueColor = MintReady)
+                    HorizontalDivider(color = HairlineBorder)
+                    InfoLine("Recipient", transaction?.counterpartyUpi ?: "-", mono = true)
+                    HorizontalDivider(color = HairlineBorder)
+                    InfoLine("Reference", transaction?.utrRef ?: "-", mono = true)
+                    HorizontalDivider(color = HairlineBorder)
+                    InfoLine("Route", transaction?.channelLabel ?: "Bank call")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+            PayMeshCapsuleButton(
+                label = "Done",
+                onClick = onDoneClick,
+                testTag = "success_done_button"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            PayMeshOutlinedPillButton(
+                label = "View details",
+                onClick = onViewDetailsClick,
+                height = 52.dp,
+                testTag = "success_details_button"
+            )
+        }
+    }
+}
+
+/** Screen 21: Payment Failed */
+@Composable
+fun PaymentFailedScreen(
+    draft: PendingPaymentDraft,
+    reason: String,
+    onRetryClick: () -> Unit,
+    onCheckBalanceClick: () -> Unit,
+    onHomeClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(CircleShape)
+                    .background(ErrorBg)
+                    .border(2.dp, ErrorCoral.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = "Payment failed", tint = ErrorCoral, modifier = Modifier.size(40.dp))
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text("Payment not completed", style = MaterialTheme.typography.headlineSmall.copy(color = ErrorCoral))
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = formatInr(draft.fixedPaise ?: draft.amountRupees * 100L),
+                style = MaterialTheme.typography.displayLarge.copy(fontFamily = PlusJakartaSans, fontSize = 44.sp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(reason, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, textAlign = TextAlign.Center)
+
+            Spacer(modifier = Modifier.height(22.dp))
+            DarkBorderedCard(cornerRadius = 20.dp, backgroundColor = CardSurface) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "Check your bank balance before paying again to avoid a duplicate transfer.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+            PayMeshCapsuleButton(
+                label = "Review details",
+                onClick = onRetryClick,
+                testTag = "failed_retry_button"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            PayMeshOutlinedPillButton(
+                label = "Check bank balance",
+                onClick = onCheckBalanceClick,
+                textColor = AmberPeach,
+                borderColor = AmberPeach.copy(alpha = 0.45f),
+                height = 52.dp,
+                testTag = "failed_check_balance_button"
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PayMeshOutlinedPillButton(
+                label = "Back to Home",
+                onClick = onHomeClick,
+                textColor = TextSecondary,
+                borderColor = HairlineBorder,
+                height = 50.dp,
+                testTag = "failed_home_button"
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String, mono: Boolean = false, valueColor: Color = TextPrimary) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        Text(
+            value,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = if (mono) JetBrainsMono else PlusJakartaSans,
+                color = valueColor
+            )
+        )
+    }
+}

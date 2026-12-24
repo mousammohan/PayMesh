@@ -1,3 +1,5 @@
+> Historical document from the base repository. Consult TEST_REPORT.md for the current build and limitations.
+
 # v1.0.0 Codex zip merge (23 Dec 2026)
 
 Mousam approved processing PayMesh_Complete_Updated_Source.zip (Codex fix/redesign,

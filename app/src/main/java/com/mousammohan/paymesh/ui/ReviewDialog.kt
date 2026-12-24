@@ -65,7 +65,7 @@ internal fun ReviewDialog(text: String, rows: List<PaymentIntent>, repo: PayMesh
                         error = "Storage unavailable. No match saved."
                     } finally { busy = false }
                 }
-            }) { Text("Confirm match") }
+            }) { Text("Save unverified match") }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = close) { Text("Cancel") } },
     )

@@ -14,6 +14,25 @@ object MessageReview {
     fun knownSender(sender: String) =
         header.matches(sender.trim()) && ConfirmationParser.isKnownBankSender(sender)
 
+    private val bankHeaders = mapOf(
+        "State Bank of India" to setOf("SBIBNK", "SBIINB", "SBIPSG", "SBIUPI"),
+        "HDFC Bank" to setOf("HDFCBK", "HDFCBN"),
+        "ICICI Bank" to setOf("ICICIB", "ICICIBK"),
+        "Axis Bank" to setOf("AXISBK", "AXSBKT", "AXSBKS"),
+        "Kotak Mahindra" to setOf("KOTAKB"),
+        "Kotak Mahindra Bank" to setOf("KOTAKB"),
+        "Punjab National Bank" to setOf("PNBSMS", "PNBBNK"),
+        "Bank of Baroda" to setOf("BOBTXN", "BOBMSG", "BOBSMS"),
+        "Canara Bank" to setOf("CANBNK"),
+        "Federal Bank" to setOf("FEDBNK"),
+        "IndusInd Bank" to setOf("INDUSB"),
+        "Union Bank of India" to setOf("UNIONB"),
+        "IDFC FIRST Bank" to setOf("IDFCFB")
+    )
+
+    fun matchesBank(sender: String, bank: String) = knownSender(sender) &&
+        ConfirmationParser.senderCore(sender) in bankHeaders[bank].orEmpty()
+
     fun eligible(payment: PaymentIntent, now: Long) =
         payment.status == PaymentStatus.WAITING_CONFIRMATION &&
             now - payment.updatedAtMillis in 0L..(Rails.CONFIRMATION_WINDOW_MILLIS + Rails.CONFIRMATION_GRACE_MILLIS)
@@ -45,6 +64,7 @@ object MessageReview {
     fun problem(sender: String, body: String, payment: PaymentIntent, now: Long): String? {
         if (!eligible(payment, now)) return "This payment is no longer waiting. Check your bank statement."
         if (!knownSender(sender)) return "Check the original sender ID. Unknown or promotional sender."
+        if (payment.bankName.isNotEmpty() && !matchesBank(sender, payment.bankName)) return "Sender differs from your chosen bank."
         val hint = senderHint(body)
         if (hint.isNotBlank() && !hint.equals(sender.trim(), true)) return "Sender differs from the shared header."
         val result = ConfirmationParser.parse(body)

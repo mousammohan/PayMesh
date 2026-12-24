@@ -19,20 +19,18 @@ android {
         applicationId = "com.mousammohan.paymesh"
         minSdk = 29
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.0.0"
+        versionCode = 17
+        versionName = "1.0"
     }
 
     flavorDimensions += "confirmation"
     productFlavors {
-        create("sms") {
+        create("voice") {
             dimension = "confirmation"
-            buildConfigField("boolean", "AUTO_SMS", "true")
         }
         create("noSms") {
             dimension = "confirmation"
             applicationIdSuffix = ".nosms"
-            buildConfigField("boolean", "AUTO_SMS", "false")
         }
     }
 

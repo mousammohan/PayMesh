@@ -63,6 +63,7 @@ object IntentCodec {
         put("excerpt", i.confirmationExcerpt ?: JSONObject.NULL)
         put("manual", i.manuallyConfirmed)
         put("receivedSmsMatch", i.receivedSmsMatch)
+        put("bankName", i.bankName)
         put("qrRef", i.qrReference); put("merchant", i.merchantCode)
     }
     private fun decode(o: JSONObject): PaymentIntent = PaymentIntent(
@@ -78,6 +79,7 @@ object IntentCodec {
         confirmationExcerpt = o.optString("excerpt").takeUnless { o.isNull("excerpt") || it.isBlank() },
         qrReference = o.optString("qrRef"), merchantCode = o.optString("merchant"),
         manuallyConfirmed = o.optBoolean("manual"),
+        bankName = o.optString("bankName"),
         receivedSmsMatch = o.opt("receivedSmsMatch") == true,
     )
     private inline fun <reified T : Enum<T>> enumOr(name: String, fallback: T): T =
@@ -87,6 +89,7 @@ object IntentCodec {
         put("schema", SCHEMA_VERSION)
         put("onboarding", s.onboardingDone); put("disclaimer", s.disclaimerAccepted)
         put("bank", s.bankName); put("sim1", s.primarySimSlot); put("sim2", s.secondarySimSlot)
+        put("carrier", s.carrier); put("masked", s.maskAmount); put("limit", s.paymentLimit); put("readUntil", s.readUntil)
         put("dualSim", s.dualSimEnabled); put("ussdTested", s.ussdTested); put("ivrTested", s.ivrTested)
         put("skipped", s.setupSkipped); put("ivrNumber", s.ivrNumber); put("ussdCode", s.ussdCode); put("gateway", s.smsGatewayNumber)
         put("theme", s.themeMode.name); put("accent", s.accent.name); put("dynamic", s.dynamicColour)
@@ -107,6 +110,8 @@ object IntentCodec {
             reduceMotion = o.optBoolean("reduceMotion"),
             onboardingDone = o.optBoolean("onboarding"), disclaimerAccepted = o.optBoolean("disclaimer"),
             bankName = o.optString("bank"), primarySimSlot = o.optInt("sim1", -1),
+            carrier = o.optString("carrier"), maskAmount = o.optBoolean("masked"),
+            paymentLimit = o.optInt("limit", 5000).coerceIn(500, 5000), readUntil = o.optString("readUntil","0"),
             secondarySimSlot = o.optInt("sim2", -1), dualSimEnabled = o.optBoolean("dualSim"),
             ussdTested = o.optBoolean("ussdTested"), ivrTested = o.optBoolean("ivrTested"),
             setupSkipped = o.optBoolean("skipped"),
@@ -116,7 +121,7 @@ object IntentCodec {
             themeMode = if (!o.has("reduceMotion") && !o.optBoolean("onboarding") && o.optString("theme") == "SYSTEM")
                 ThemeMode.DARK else enumOr(o.optString("theme"), ThemeMode.DARK),
             accent = enumOr(o.optString("accent"), Accent.TEAL),
-            dynamicColour = o.optBoolean("dynamic"), overlayGuideEnabled = o.optBoolean("overlay", true),
+            dynamicColour = o.optBoolean("dynamic"), overlayGuideEnabled = o.optBoolean("overlay", false),
             lowerCallVolume = o.optBoolean("lowerVolume"), vibrateOnResult = o.optBoolean("vibrate", true),
             installCountOptIn = o.optBoolean("installOptIn"), launchCount = o.optInt("launches"),
         ).also {
