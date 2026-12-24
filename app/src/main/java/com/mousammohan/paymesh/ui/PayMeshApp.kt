@@ -133,8 +133,27 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     val callUi by InAppCallController.state.collectAsStateWithLifecycle()
     val cadence by InAppCallController.cadence.collectAsStateWithLifecycle()
     val controls = callUi.takeIf { inApp && it.live }
+    val roleAvailable = remember(context) { DialerRoleHelper.buildRoleRequestIntent(context) != null }
+    // Activity-scoped choice survives rotation without persisting an opt-out across launches.
+    var choiceMade by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(inApp) }
+    val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (!allowed) error = "Incoming call alerts may be hidden. Allow PayMesh notifications in Android Settings."
+    }
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         inApp = DialerRoleHelper.isInAppDialerReady(context)
+        if (inApp && android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            alerts.launch(POST_NOTIFICATIONS)
+        }
+    }
+    fun requestPhoneRole() {
+        val intent = DialerRoleHelper.buildRoleRequestIntent(context)
+        if (intent == null) error = "This device does not offer a default phone role."
+        else try {
+            roleRequest.launch(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            error = "Android could not open the phone app chooser. Your current phone app is unchanged."
+        }
     }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -466,16 +485,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 { go(31) }, { go(32) }, { go(11) }, { go(1) })
                             29 -> BankSimSettingsScreen(state, { go(if (ready) 7 else 6) }, { go(6) }, ::back,
                                 inApp = inApp, cadence = cadence, onTone = InAppCallController::select,
-                                enable = {
-                                    fun launchRole() {
-                                        val intent = DialerRoleHelper.buildRoleRequestIntent(context)
-                                        if (intent == null) error = "This device does not offer a default phone role."
-                                        else roleRequest.launch(intent)
-                                    }
-                                    if (android.os.Build.VERSION.SDK_INT >= 33)
-                                        request(POST_NOTIFICATIONS) { if (route == 29) launchRole() }
-                                    else launchRole()
-                                })
+                                enable = ::requestPhoneRole)
                             30 -> LanguageAlertsScreen(state, { modal = "share" }, ::back)
                             31 -> SecurityPrivacyScreen(state, { value -> update { it.copy(maskAmount = value) } },
                                 { value -> update { it.copy(paymentLimit = value.toInt()) } },
@@ -495,6 +505,27 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
             if (error != null) {
                 AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },
                     confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } })
+            } else if (!choiceMade && roleAvailable && !inApp && !callUi.live) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    properties = androidx.compose.ui.window.DialogProperties(
+                        dismissOnBackPress = false, dismissOnClickOutside = false
+                    ),
+                    modifier = Modifier.testTag("startup_phone_choice"),
+                    title = { Text("Use PayMesh as your phone app?") },
+                    text = {
+                        Text("PayMesh will handle all incoming and outgoing calls, including personal calls. You can switch back in Android Settings at any time.")
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            choiceMade = true
+                            requestPhoneRole()
+                        }) { Text("Set PayMesh as default") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { choiceMade = true }) { Text("Keep current phone app") }
+                    }
+                )
             } else if (body != null) {
                 ReviewDialog(body, rows, repo, activeId, { dismissShare(); text = null }) { id ->
                     dismissShare()

@@ -1,8 +1,8 @@
-# PayMesh 1.0 for Android · Build 19
+# PayMesh 1.0 for Android · Build 20
 
 PayMesh prepares payment details offline and starts a bank voice call from Android after you tap Continue. It requires mobile signal and a supported bank service. No sign-in, internet permission, accessibility service, overlay or payment credential form in PayMesh.
 
-## Download Build 19 for Android
+## Download Build 20 for Android
 
 [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Afeat%2Fpayment-progress). Sign in to GitHub, select the latest successful run and download one debug ZIP under Artifacts. Extract the APK on Android 10 or newer. Choose Voice for optional SMS matching or No-SMS for manual message sharing. Unsigned release artifacts require signing before installation.
 
@@ -10,7 +10,7 @@ Use a test phone and ordinary test calls. Avoid live payments. If Android report
 
 ## Optional In-App Call Mode
 
-Open **Settings → Bank & network → Enable In-App Call Mode** and allow notifications. Android asks which app should manage all voice calls. Declining keeps your existing phone app. To switch back, use Android Settings → Apps → Default apps → Phone app. On Android 14, check full-screen notification access if the incoming screen fails to appear while locked.
+On each fresh launch, new and existing users must choose **Set PayMesh as default** or **Keep current phone app** if the phone role is available and PayMesh does not hold it. Returning from the background does not repeat the prompt. You can also use **Settings → Bank & network → Enable In-App Call Mode**. Allow notifications for incoming call alerts. Android asks which app should manage all voice calls. Declining keeps your existing phone app. To switch back, use Android Settings → Apps → Default apps → Phone app. On Android 14, check full-screen notification access if the incoming screen fails to appear while locked.
 
 Use Mute, Speaker and Keypad during an active call. Each tap sends one tone, with a session choice of 140 or 180 ms. Wait for the keys to re-enable between taps. No automatic sequences or digit history. Caller ID cannot prove who is calling. Only answer or respond if you recognize the call. Viewing waiting payments leaves the call connected. Use the ongoing notification to return to the call.
 

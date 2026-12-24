@@ -23,6 +23,7 @@ class PayMeshInCallService : InCallService() {
         if (InAppCallController.state.value.live)
             runCatching { startActivity(CallStyleNotifier.open(this).putExtra("pad", showDialpad)) }
     }
+    @Suppress("OVERRIDE_DEPRECATION") // Audio state callback for the Android 10–13 compatibility path.
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
         InAppCallController.audio(audioState)
     }
