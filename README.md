@@ -2,6 +2,16 @@
 
 PayMesh prepares payment details offline and starts a bank voice call from Android after you tap Continue. It requires mobile signal and a supported bank service. No sign-in, internet permission, accessibility service, overlay, dialpad or PIN entry in PayMesh.
 
+## Download Build 18 for Android
+
+**[Download Voice APK (ZIP)](https://github.com/mousammohan/PayMesh/actions/runs/51514467162/artifacts/17738434682)** · [Download No-SMS APK (ZIP)](https://github.com/mousammohan/PayMesh/actions/runs/51514467162/artifacts/17737579299)
+
+Sign in to GitHub, download one ZIP, extract it and open the APK on Android 10 or newer. Voice offers optional bank SMS matching. Choose No-SMS if you prefer to share messages manually.
+
+These are debug builds for testing. Avoid live payments. If Android reports a signature mismatch, keep your existing installation to preserve local history.
+
+[Build and test results](https://github.com/mousammohan/PayMesh/actions/runs/51514467162) · Downloads expire 7 January 2027 at 05:06 UTC.
+
 ## Use
 
 1. Choose your bank and the mobile carrier registered with it. Confirm the service number and availability independently with your bank. Android selects the outgoing line. If you have multiple lines, set your registered line as the default for calls.
