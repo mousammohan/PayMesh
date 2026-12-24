@@ -14,6 +14,7 @@ class PayMeshApplication : Application(), androidx.camera.core.CameraXConfig.Pro
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(AppForegroundTracker)
         // Never show the system "closed because this app has a bug"
         // dialog: open a plain error screen the user can copy and send.
         // Installed first thing so startup crashes are covered too.
@@ -35,4 +36,16 @@ class PayMeshApplication : Application(), androidx.camera.core.CameraXConfig.Pro
             exitProcess(10)
         }
     }
+}
+
+object AppForegroundTracker : Application.ActivityLifecycleCallbacks {
+    private var started = 0
+    val isInForeground get() = started > 0
+    override fun onActivityStarted(activity: android.app.Activity) { started++ }
+    override fun onActivityStopped(activity: android.app.Activity) { started-- }
+    override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) = Unit
+    override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+    override fun onActivityPaused(activity: android.app.Activity) = Unit
+    override fun onActivityResumed(activity: android.app.Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) = Unit
 }

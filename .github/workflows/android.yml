@@ -43,10 +43,31 @@ jobs:
           chmod +x ./gradlew
 
       - name: Run unit tests for both editions
-        run: ./gradlew :app:testNoSmsDebugUnitTest :app:testVoiceDebugUnitTest --stacktrace
+        run: ./gradlew testVoiceDebugUnitTest testNoSmsDebugUnitTest
 
-      - name: Build both debug APKs
-        run: ./gradlew :app:assembleNoSmsDebug :app:assembleVoiceDebug --stacktrace
+      - name: Build both debug and R8 release variants
+        run: ./gradlew assembleVoiceDebug assembleNoSmsDebug assembleVoiceRelease assembleNoSmsRelease
+
+      - name: Check packaged permissions and manifest classes
+        run: |
+          set -eu
+          for apk in app/build/outputs/apk/*/*/*.apk; do
+            aapt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt"
+            "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions"
+            if grep -E 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)' "$RUNNER_TEMP/permissions"; then exit 1; fi
+            unzip -p "$apk" 'classes*.dex' > "$RUNNER_TEMP/classes"
+            for component in PayMeshInCallService CallNotificationActionReceiver ExternalDialActivity; do
+              grep -aFq "Lcom/mousammohan/paymesh/telephony/$component;" "$RUNNER_TEMP/classes"
+            done
+          done
+
+      - name: Upload unsigned release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: PayMesh-unsigned-release
+          path: app/build/outputs/apk/*/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload No-SMS debug APK
         uses: actions/upload-artifact@v7

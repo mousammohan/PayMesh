@@ -129,6 +129,25 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     LaunchedEffect(rows) {
         matchingId = try { if (voice) repo.smsWindowIntentId() else null } catch (_: IOException) { null }
     }
+    var inApp by remember { mutableStateOf(DialerRoleHelper.isInAppDialerReady(context)) }
+    val callUi by InAppCallController.state.collectAsStateWithLifecycle()
+    val cadence by InAppCallController.cadence.collectAsStateWithLifecycle()
+    val controls = callUi.takeIf { inApp && it.live }
+    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        inApp = DialerRoleHelper.isInAppDialerReady(context)
+    }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME)
+                inApp = DialerRoleHelper.isInAppDialerReady(context)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(route, controls?.phase) {
+        if (route == 8 && controls?.phase == VoicePhase.ACTIVE) phase = 1
+    }
     var checking by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(PaymentCallProgress.STARTING) }
     var busy by remember { mutableStateOf(false) }
@@ -216,7 +235,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                 }
             }.also { it.start() }
             go(8)
-            if (!Dialer.service(context, prefs.ivrNumber)) {
+            if (!Dialer.service(context, prefs.ivrNumber, prefs.primarySimSlot)) {
                 back()
                 error = "Could not start the bank call. Check your mobile service."
             }
@@ -285,7 +304,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                     watcher = CallStateWatcher(context) { event ->
                         if (route == 16 && activeId == queued.id) progress = progress.next(event)
                     }.also { it.start() }
-                    val opened = Dialer.payment(context, queued, service)
+                    val opened = Dialer.payment(context, queued, service, prefs.primarySimSlot)
                     withContext(NonCancellable) { repo.handoff(queued.id, opened, matchSms && granted(RECEIVE_SMS)) }
                     if (!opened) {
                         failure = "Android could not open the bank service. Check your mobile connection."
@@ -340,7 +359,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 ::finishSetup, ::back)
                             8 -> SetupCallingFullScreenPopup(bank, carrier,
                                 if (setupScan) "Scan and pay" else "Pay a contact", phase,
-                                { modal = if (phase == 2) "ready" else "locked" }, ::back)
+                                { modal = if (phase == 2) "ready" else "locked" }, ::back, callState = controls)
                             9 -> HomeScreen(state, { go(6) }, toBank, scanQr, toPhone, toBank, { go(10) },
                                 toHistory, { go(if (state.waitingTransactions.isEmpty()) 12 else 27) },
                                 toHistory, ::details, { go(28) })
@@ -410,7 +429,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                         PaymentCallProgress.PIN_HELP -> PaymentCallProgress.ON_CALL
                                         else -> progress
                                     }
-                                })
+                                }, callState = controls, onContinueWaiting = { root(27) })
                             17 -> if (txn?.status == TransactionStatus.PAID)
                                 PaymentSuccessScreen(txn, home, { root(26) })
                             18 -> PayPhoneNumberScreen(draft, bank, limit, { manual = true; go(13) }, ::selectContact, ::review, ::back)
@@ -427,7 +446,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             22 -> BankSelectionScreen(carrier, { b, name -> bankPicked(b.name, name) }, ::back)
                             23 -> BalanceCheckScreen(bank, {
                                 request(CALL_PHONE) {
-                                    if (route == 23 && Dialer.service(context, prefs.ivrNumber)) go(24)
+                                    if (route == 23 && Dialer.service(context, prefs.ivrNumber, prefs.primarySimSlot)) go(24)
                                     else error = "Bank service unavailable."
                                 }
                             }, ::back)
@@ -441,7 +460,18 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 ::details, toBank, ::back)
                             28 -> SettingsScreen(state, { picker.launch("image/*") }, { go(29) }, { go(30) },
                                 { go(31) }, { go(32) }, { go(11) }, { go(1) })
-                            29 -> BankSimSettingsScreen(state, { go(if (ready) 7 else 6) }, { go(6) }, ::back)
+                            29 -> BankSimSettingsScreen(state, { go(if (ready) 7 else 6) }, { go(6) }, ::back,
+                                inApp = inApp, cadence = cadence, onTone = InAppCallController::select,
+                                enable = {
+                                    fun launchRole() {
+                                        val intent = DialerRoleHelper.buildRoleRequestIntent(context)
+                                        if (intent == null) error = "This device does not offer a default phone role."
+                                        else roleRequest.launch(intent)
+                                    }
+                                    if (android.os.Build.VERSION.SDK_INT >= 33)
+                                        request(POST_NOTIFICATIONS) { if (route == 29) launchRole() }
+                                    else launchRole()
+                                })
                             30 -> LanguageAlertsScreen(state, { modal = "share" }, ::back)
                             31 -> SecurityPrivacyScreen(state, { value -> update { it.copy(maskAmount = value) } },
                                 { value -> update { it.copy(paymentLimit = value.toInt()) } },

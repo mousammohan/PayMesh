@@ -1,5 +1,8 @@
 package com.mousammohan.paymesh.ui.screens
 
+import com.mousammohan.paymesh.telephony.CallControls
+import com.mousammohan.paymesh.telephony.CallUiState
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -419,8 +422,13 @@ fun PayingPopupScreen(
     record: com.mousammohan.paymesh.domain.PaymentIntent?,
     canReview: Boolean, matching: Boolean, stopMatching: () -> Unit,
     onWaiting: () -> Unit, onPaste: () -> Unit,
-    progress: PaymentCallProgress?, toggleHelp: () -> Unit
+    progress: PaymentCallProgress? = null, toggleHelp: () -> Unit = {},
+    callState: CallUiState? = null, onContinueWaiting: (() -> Unit)? = null
 ) {
+    if (callState != null && callState.live) {
+        CallControls(callState, waiting = onContinueWaiting)
+        return
+    }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(24.dp),
