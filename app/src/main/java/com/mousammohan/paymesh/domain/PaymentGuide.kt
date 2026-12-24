@@ -26,7 +26,7 @@ data class PaymentGuide(
 ) {
     val safetyLine: String =
         "PIN only in the bank session. PayMesh never sees it. " +
-            "Success is the bank SMS, not the call ending."
+            "Check your bank statement after the call."
 
     /** Clamp a user-tapped step index into range. */
     fun stepAt(index: Int): GuideStep = steps[index.coerceIn(0, steps.lastIndex)]
@@ -72,16 +72,14 @@ object PaymentGuides {
                 ),
                 GuideStep(
                     "Wait for the bank SMS",
-                    "Tap End & return below. PayMesh waits for the bank SMS " +
-                        "before calling this paid. Do not pay again meanwhile.",
+                    "Check your bank statement or bank SMS " +
+                        "before marking this paid. Do not pay again meanwhile.",
                 ),
             )
             else -> listOf(
                 GuideStep(
-                    "Details sent on the call",
-                    "Menu choice, number $payee and amount $amountText are " +
-                        "keyed in automatically as tones. If the voice asks " +
-                        "for them again, enter them yourself.",
+                    "Enter details on the call",
+                    "When prompted, use the phone keypad to enter $payee and $amountText.",
                     copyValue = payee, copyLabel = "Copy number",
                 ),
                 GuideStep(
@@ -98,8 +96,8 @@ object PaymentGuides {
                 ),
                 GuideStep(
                     "Wait for the bank SMS",
-                    "Tap End & return below. PayMesh waits for the bank SMS " +
-                        "before calling this paid. Do not pay again meanwhile.",
+                    "Check your bank statement or bank SMS " +
+                        "before marking this paid. Do not pay again meanwhile.",
                 ),
             )
         }

@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.data.model.BankAccountEntity
+import com.mousammohan.paymesh.telephony.PaymentCallProgress
 import com.mousammohan.paymesh.data.model.ConfirmationMode
 import com.mousammohan.paymesh.data.model.PaySource
 import com.mousammohan.paymesh.data.model.PendingPaymentDraft
@@ -417,7 +418,8 @@ fun PayingPopupScreen(
     statusText: String, guidance: String,
     record: com.mousammohan.paymesh.domain.PaymentIntent?,
     canReview: Boolean, matching: Boolean, stopMatching: () -> Unit,
-    onWaiting: () -> Unit, onPaste: () -> Unit
+    onWaiting: () -> Unit, onPaste: () -> Unit,
+    progress: PaymentCallProgress?, toggleHelp: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
@@ -426,7 +428,7 @@ fun PayingPopupScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
     ) {
         Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
-            if (!canReview) androidx.compose.material3.CircularProgressIndicator(
+            if (!canReview || progress == PaymentCallProgress.STARTING) androidx.compose.material3.CircularProgressIndicator(
                 modifier = Modifier.fillMaxSize(), color = AmberPeach,
                 strokeWidth = 4.dp, trackColor = BronzeBadgeBg
             )
@@ -443,6 +445,12 @@ fun PayingPopupScreen(
                 Text(record.bankName, color = TextSecondary)
                 Text(record.reference, fontFamily = JetBrainsMono, color = TextMuted)
             }
+        }
+        if (progress == PaymentCallProgress.ON_CALL || progress == PaymentCallProgress.PIN_HELP) {
+            PayMeshOutlinedPillButton(
+                label = if (progress == PaymentCallProgress.ON_CALL) "UPI PIN instructions" else "Back to call instructions",
+                onClick = toggleHelp
+            )
         }
         if (matching) androidx.compose.material3.TextButton(onClick = stopMatching) {
             Text("Stop SMS matching")
