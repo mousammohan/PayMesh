@@ -291,6 +291,15 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     fun send() {
         if (busy) return
+        // Inbuilt dialpad is mandatory for payments (new and old users):
+        // Android still requires the user to grant ROLE_DIALER in the
+        // system dialog; PayMesh cannot force it. Explore stays open.
+        if (!DialerRoleHelper.isInAppDialerReady(context)) {
+            inApp = false
+            error = "Set PayMesh as your default phone app to pay. The inbuilt dialpad is required; Android will ask you to confirm."
+            requestPhoneRole()
+            return
+        }
         if (!ready || !prefs.ivrTested) {
             error = "Finish setup for this payment method before starting a bank session."
             go(if (ready) 7 else 6)

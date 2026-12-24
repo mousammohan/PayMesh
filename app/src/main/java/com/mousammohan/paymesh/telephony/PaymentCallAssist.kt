@@ -101,7 +101,7 @@ internal object PaymentCallAssist {
         outbound = null
         token = null
         destination = ""
-        if (account != null && window?.finish(elapsedRealtime(), completed) == true)
+        if (window?.finish(elapsedRealtime(), completed) == true)
             ui.value = AssistUi(status = "Waiting for one incoming call · Auto-answer armed", waiting = true)
         else reset()
     }

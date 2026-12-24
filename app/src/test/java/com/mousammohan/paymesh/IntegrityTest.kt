@@ -32,7 +32,7 @@ class IntegrityTest {
         assertNull(PaymentRules.prepare(payment, listOf(waiting)))
         assertNull(PaymentRules.prepare(payment.copy(amount=Money(500001)), emptyList()))
         assertNull(PaymentRules.prepare(payment.copy(payee="*21#"), emptyList()))
-        val second = PaymentRules.prepare(payment.copy(id="2"),listOf(payment.cancelled()))!!
+        val second = PaymentRules.prepare(payment.copy(id="2", payee="9876543210"),listOf(payment.cancelled()))!!
         assertNotEquals(payment.reference,second.reference)
     }
     @Test fun context() {
