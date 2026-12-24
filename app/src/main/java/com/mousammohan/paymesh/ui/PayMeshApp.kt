@@ -995,14 +995,22 @@ private fun WaitingScreen(
     // General call state cannot identify which bank session ended.
     var retry by remember { mutableStateOf(false) }
     var retryError by remember { mutableStateOf(false) }
-    if (retry && intent.isPending) AlertDialog(onDismissRequest = { retry = false },
-        title = { Text("Reopen the dialler?") },
-        text = { Text("Check your bank first. Repeating a payment may debit you twice. This will not extend the message window.") },
+    if (retry && intent.status == PaymentStatus.WAITING_CONFIRMATION) AlertDialog(onDismissRequest = { retry = false },
+        title = { Text("Reopen the bank menu manually?") },
+        text = { Text("Only continue after checking your bank records and verifying that no debit occurred. " +
+            "A missing SMS does not mean a payment failed. This opens the plain dialler without prefilling payment details or extending the message window.") },
         confirmButton = { TextButton(onClick = {
             retry = false
-            retryError = !(if (intent.channel == HandoffChannel.USSD_99) Dialer.dialUssd(context, settings.ussdCode)
-                else Dialer.dialIvr(context, settings.ivrNumber))
-        }) { Text("Open dialler") } },
+            scope.launch {
+                try {
+                    repo.reconcileStalePending()
+                    val current = repo.currentIntents().firstOrNull { it.id == intent.id }
+                    retryError = current?.status != PaymentStatus.WAITING_CONFIRMATION ||
+                        !Dialer.dial(context, if (current?.channel == HandoffChannel.USSD_99)
+                            settings.ussdCode else settings.ivrNumber)
+                } catch (_: IOException) { retryError = true }
+            }
+        }) { Text("I checked · open dialler") } },
         dismissButton = { TextButton(onClick = { retry = false }) { Text("Back") } })
     val motion = LocalMotion.current
     ScreenColumn {
@@ -1076,27 +1084,16 @@ private fun WaitingScreen(
                             Button(onClick = { smsPermission.launch(Manifest.permission.RECEIVE_SMS) },
                                 modifier = Modifier.fillMaxWidth()) { Text("Allow SMS access") }
                         }
-                        run {
-                            var fallbackUsed by remember(intent.id) { mutableStateOf(false) }
-                            InfoCard("Didn't work?",
-                                "First check no debit SMS arrived. If nothing was paid, " +
-                                "PayMesh can try another way automatically. " +
-                                "If your UPI PIN was rejected, do not guess it again — reset it in your bank app first.",
-                                Icons.Outlined.Warning)
-                            Button(onClick = {
-                                fallbackUsed = true
-                                if (intent.channel == HandoffChannel.USSD_99) {
-                                    val ivr = IvrCallString.build(settings.ivrNumber, intent.payee, intent.amount)
-                                    Dialer.dialIvr(context, ivr ?: settings.ivrNumber)
-                                } else {
-                                    Dialer.dialUssd(context, Rails.prefilledMobileShortcut(intent.payee, intent.amount) ?: "*99#")
-                                }
-                            }, enabled = !fallbackUsed, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (fallbackUsed) "Connecting… finish the bank session" else "Try another way")
+                        InfoCard("Uncertain payment?",
+                            "Check your bank statement before repeating a payment. A missing SMS is not proof of failure. " +
+                            "To switch payment routes, first verify no debit occurred and stop tracking this attempt, then review a new payment.",
+                            Icons.Outlined.Warning)
+                        if (intent.status == PaymentStatus.WAITING_CONFIRMATION) {
+                            OutlinedButton(onClick = { retry = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Open bank menu manually")
                             }
                         }
-                        OutlinedButton(onClick = { retry = true }, modifier = Modifier.fillMaxWidth()) { Text("Open dialler again") }
-                        if (retryError) Text("Dialler unavailable. No new session opened.")
+                        if (retryError) Text("Bank menu not opened. Check the payment status and your bank records.")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 scope.launch {

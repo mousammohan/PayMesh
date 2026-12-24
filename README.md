@@ -107,8 +107,9 @@ prefilled dialler.
 - Always check the payee name and amount **the bank shows** before PIN.
   A name inside a QR code is self-asserted, not bank-verified.
 - Never paste or share an OTP. OTP messages are rejected by the app.
-- If a payment looks stuck, check your bank SMS/balance first. Do not
-  pay again.
+- If a payment looks stuck, check your bank records first. A missing SMS
+  is not proof of failure. Reopening a waiting payment opens only the plain
+  dialler after an explicit check; switching routes requires a new review.
 - Raw SMS bodies and PINs are never stored. History is encrypted on the
   device (AES-GCM with Android Keystore) and excluded from backup.
 
@@ -150,6 +151,8 @@ on the build machine; the app itself works offline.
 ```
 
 APKs land in `app/build/outputs/apk/{noSms,sms}/{debug,release}/`.
+GitHub Actions runs both editions' JVM test suites and uploads each debug APK
+as a separate artifact, along with test reports.
 Debug builds use the Android debug key. For your own signed release, copy
 `keystore.properties.example` to `keystore.properties` locally and supply
 your private key path and credentials; without it, release output is

@@ -57,7 +57,7 @@ object ConfirmationParser {
     fun parse(message: String): ConfirmationResult {
         val text = message.lowercase()
         val reference = referencePattern.find(message)?.value?.uppercase()
-        if (Regex("""\b(otp|unsent|unpaid|cancelled|canceled|not (?:transferred|processed|completed)|do not share|pin|pending|processing|scheduled|awaiting|request|initiated|not (?:debited|paid|sent)|do not pay)\b""").containsMatchIn(text)) {
+        if (Regex("""\b(otp|unsent|unpaid|cancelled|canceled|not\s+(?:yet\s+|been\s+|yet\s+been\s+)?(?:transferred|processed|completed|debited|paid|sent|successful)|unable\s+to\s+(?:transfer|process|complete|debit|pay|send)|do not share|pin|pending|processing|scheduled|awaiting|request|initiated|do not pay)\b""").containsMatchIn(text)) {
             return ConfirmationResult.Unrecognised
         }
         if (listOf("refund", "refunded", "reversed", "reversal").any { wordIn(it, text) })
@@ -86,21 +86,21 @@ object ConfirmationParser {
         return ConfirmationResult.Success(reference, amount, bankRef, payee)
     }
 
-    /** First amount that is not a balance figure. */
+    /** Accept only one unambiguous non-balance amount. Multiple transaction
+     *  figures cannot be reliably associated with a single payee or RRN. */
     fun extractAmount(message: String): Money? {
-        for (match in amountPattern.findAll(message)) {
+        val candidates = amountPattern.findAll(message).filterNot { match ->
             val rawBefore = message.substring(maxOf(0, match.range.first - 24), match.range.first)
             val before = rawBefore.substringAfterLast('.').lowercase()
-            if ("bal" in before || "balance" in before || "avl" in before) continue
-            val parsed = Money.parse(match.groupValues[1])
-            if (parsed != null && parsed.paise > 0) return parsed
+            "bal" in before || "balance" in before || "avl" in before
+        }.toList()
+        if (candidates.isNotEmpty()) {
+            val candidate = candidates.singleOrNull() ?: return null
+            return Money.parse(candidate.groupValues[1])?.takeIf { it.paise > 0 }
         }
         // Some banks omit the currency marker: "debited by 450.0".
-        bareAmountPattern.find(message)?.let { match ->
-            val parsed = Money.parse(match.groupValues[1])
-            if (parsed != null && parsed.paise > 0) return parsed
-        }
-        return null
+        val bare = bareAmountPattern.findAll(message).toList().singleOrNull() ?: return null
+        return Money.parse(bare.groupValues[1])?.takeIf { it.paise > 0 }
     }
 
     /** Privacy-safe excerpt built only from extracted fields. */
