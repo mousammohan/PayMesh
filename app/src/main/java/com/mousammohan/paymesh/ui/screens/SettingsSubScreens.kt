@@ -73,7 +73,8 @@ fun BankSimSettingsScreen(
     inApp: Boolean = false, cadence: ToneDuration = ToneDuration.STANDARD,
     onTone: (ToneDuration) -> Unit = {}, enable: () -> Unit = {},
     autoAnswerEnabled: Boolean = false, autoFillEnabled: Boolean = false,
-    onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {}
+    onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {},
+    onOpenAppInfo: () -> Unit = {}
 ) {
     SettingsSubScaffold(title = "Bank & network", onBackClick = onBackClick, modifier = modifier) {
         DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
@@ -82,7 +83,12 @@ fun BankSimSettingsScreen(
                 Text(if (inApp) "Active" else "System Phone", color = AmberPeach)
                 Text("Making PayMesh your default phone app changes how you handle all calls. You can switch back in Android Settings.",
                     style = MaterialTheme.typography.bodySmall)
-                if (!inApp) OutlinedButton(onClick = enable) { Text("Enable In-App Call Mode") }
+                if (!inApp) {
+                    OutlinedButton(onClick = enable) { Text("Enable In-App Call Mode") }
+                    TextButton(onClick = onOpenAppInfo) {
+                        Text("Blocked on sideload? Unlock in App Info")
+                    }
+                }
                 else {
                     ToggleLine(Icons.Filled.Info, "Auto-answer incoming call",
                         "After a short payment call, any caller on that line could hear you. One attempt within 90 seconds while this app is open and unlocked. Caller ID is unverified.",

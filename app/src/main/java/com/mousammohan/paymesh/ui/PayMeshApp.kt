@@ -144,6 +144,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         if (!allowed) error = "Incoming call alerts may be hidden. Allow PayMesh notifications in Android Settings."
     }
     var roleHelp by remember { mutableStateOf(false) }
+    var systemPhone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         inApp = DialerRoleHelper.isInAppDialerReady(context)
         if (!inApp) roleHelp = true
@@ -294,9 +295,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         // Inbuilt dialpad is mandatory for payments (new and old users):
         // Android still requires the user to grant ROLE_DIALER in the
         // system dialog; PayMesh cannot force it. Explore stays open.
-        if (!DialerRoleHelper.isInAppDialerReady(context)) {
+        if (!systemPhone && !DialerRoleHelper.isInAppDialerReady(context)) {
             inApp = false
-            error = "Set PayMesh as your default phone app to pay. The inbuilt dialpad is required; Android will ask you to confirm."
+            error = "Set PayMesh as your default phone app to pay with the inbuilt dialpad, or choose Use System Phone. Android will ask you to confirm the role."
             requestPhoneRole()
             return
         }
@@ -515,7 +516,8 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 autoAnswerEnabled = autoAnswer, autoFillEnabled = autoFill,
                                 onAutoAnswerChanged = { InAppCallController.setAutoAnswer(context, it) },
                                 onAutoFillChanged = { InAppCallController.setAutoFill(context, it) },
-                                enable = ::requestPhoneRole)
+                                enable = ::requestPhoneRole,
+                                onOpenAppInfo = { roleHelp = true })
                             30 -> LanguageAlertsScreen(state, { modal = "share" }, ::back)
                             31 -> SecurityPrivacyScreen(state, { value -> update { it.copy(maskAmount = value) } },
                                 { value -> update { it.copy(paymentLimit = value.toInt()) } },
@@ -534,20 +536,25 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
             val body = shared ?: text
             if (roleHelp && !inApp) {
                 AlertDialog(onDismissRequest = { roleHelp = false },
-                    title = { Text("Phone role not enabled") },
-                    text = { Text("On sideloaded builds Android may block restricted settings. Open App Info, tap the three-dot menu, choose Allow restricted settings, then try Enable In-App Call Mode again.") },
+                    title = { Text("Unlock Default Phone Access") },
+                    text = { Text("Android restricts Default Phone access for sideloaded APKs.\n\n1. Tap Open App Info\n2. Tap ⋮ top right → Allow restricted settings\n3. Confirm PIN/fingerprint\n4. Return and tap Enable In-App Call Mode (or Default Apps → Phone app → PayMesh)") },
                     confirmButton = {
                         Button(onClick = {
                             roleHelp = false
-                            runCatching {
-                                context.startActivity(android.content.Intent(
-                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    android.net.Uri.fromParts("package", context.packageName, null)))
-                            }
+                            runCatching { context.startActivity(DialerRoleHelper.buildAppInfoIntent(context)) }
                         }) { Text("Open App Info") }
                     },
                     dismissButton = {
-                        TextButton(onClick = { roleHelp = false }) { Text("Later") }
+                        Row {
+                            TextButton(onClick = {
+                                roleHelp = false
+                                runCatching { context.startActivity(DialerRoleHelper.buildDefaultAppsIntent(context)) }
+                            }) { Text("Default Apps") }
+                            TextButton(onClick = {
+                                roleHelp = false
+                                systemPhone = true
+                            }) { Text("Use System Phone") }
+                        }
                     })
             } else if (error != null) {
                 AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },

@@ -19,6 +19,19 @@ object DialerRoleHelper {
     fun isInAppDialerReady(context: Context) = manager(context)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
     fun buildRoleRequestIntent(context: Context): Intent? =
         manager(context)?.createRequestRoleIntent(RoleManager.ROLE_DIALER)
+
+    fun buildAppInfoIntent(context: Context): Intent =
+        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun buildDefaultAppsIntent(context: Context): Intent {
+        val intent = Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (intent.resolveActivity(context.packageManager) != null) intent
+            else Intent(android.provider.Settings.ACTION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }
 
 object Dialer {
