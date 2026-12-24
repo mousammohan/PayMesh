@@ -45,6 +45,19 @@ jobs:
       - name: Run unit tests for both editions
         run: ./gradlew testVoiceDebugUnitTest testNoSmsDebugUnitTest
 
+      - name: Count test results
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          for flavor in ["Voice", "NoSms"]:
+              folder = Path(f"app/build/test-results/test{flavor}DebugUnitTest")
+              suites = [ElementTree.parse(path).getroot() for path in folder.glob("TEST-*.xml")]
+              passed = sum(int(s.attrib["tests"]) - int(s.attrib.get("skipped", 0)) for s in suites)
+              print(f"{flavor} passed {passed} tests")
+              assert passed >= 71
+          PYTHON
+
       - name: Build both debug and R8 release variants
         run: ./gradlew assembleVoiceDebug assembleNoSmsDebug assembleVoiceRelease assembleNoSmsRelease
 

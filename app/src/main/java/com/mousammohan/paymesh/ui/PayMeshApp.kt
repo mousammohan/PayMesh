@@ -145,6 +145,10 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+    DisposableEffect(route, inApp) {
+        PayMeshInCallService.embedded = inApp && (route == 8 || route == 16)
+        onDispose { PayMeshInCallService.embedded = false }
+    }
     LaunchedEffect(route, controls?.phase) {
         if (route == 8 && controls?.phase == VoicePhase.ACTIVE) phase = 1
     }

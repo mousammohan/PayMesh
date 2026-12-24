@@ -11,9 +11,12 @@ import com.mousammohan.paymesh.AppForegroundTracker
 class PayMeshInCallService : InCallService() {
     private var notificationId = 0
     private var lastToken = ""
+    companion object {
+        internal var embedded = false
+    }
     override fun onCallAdded(call: Call) {
         InAppCallController.attach(this, call)
-        if (!AppForegroundTracker.isInForeground || call.compatState() == Call.STATE_RINGING)
+        if (!AppForegroundTracker.isInForeground || !embedded)
             onBringToForeground(false)
     }
     override fun onBringToForeground(showDialpad: Boolean) {
@@ -36,6 +39,9 @@ class PayMeshInCallService : InCallService() {
         val old = notificationId
         if (id == old && lastToken == ui.id && id == 401) return
         val notification = CallStyleNotifier.build(this, ui)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) onBringToForeground(false)
         // Android requires the foreground notification even if the user revoked alerts.
         try {
             startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)

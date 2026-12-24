@@ -75,7 +75,11 @@ class ExternalDialActivity : ComponentActivity() {
                                 if (InAppCallController.state.value.live) return@Button
                                 if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED)
                                     permission.launch(Manifest.permission.CALL_PHONE)
-                                else if (Dialer.manual(this@ExternalDialActivity, number)) finish()
+                                else if (Dialer.manual(this@ExternalDialActivity, number)) {
+                                    number = ""
+                                    if (!DialerRoleHelper.isInAppDialerReady(this@ExternalDialActivity)) finish()
+                                    else message = "Opening call…"
+                                }
                                 else message = "Unable to place call."
                             }) { Text("Call") }
                         }
@@ -118,6 +122,12 @@ fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: ((
             else -> "Call ended"
         }, color = AmberPeach, style = MaterialTheme.typography.titleMedium)
         Text(state.number, style = MaterialTheme.typography.headlineMedium)
+        if (state.accountLabels.isNotEmpty()) {
+            Text("Choose a calling line")
+            state.accountLabels.forEachIndexed { index, label ->
+                OutlinedButton(onClick = { controller.chooseLine(state, index) }) { Text(label) }
+            }
+        }
         if (state.incoming) Text(CALLER_WARNING, color = TextSecondary)
         if (ringing) Button(onClick = { controller.act(state.id, "answer") },
             modifier = Modifier.fillMaxWidth()) { Text("Answer") }

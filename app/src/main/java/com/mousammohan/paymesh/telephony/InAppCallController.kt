@@ -23,6 +23,7 @@ object InAppCallController {
 
     private var service: PayMeshInCallService? = null
     private val ids = linkedMapOf<Call, String>()
+    private var accounts = emptyList<android.telecom.PhoneAccountHandle>()
     private var selected: Call? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lock = Mutex()
@@ -63,6 +64,9 @@ object InAppCallController {
             ?: calls.lastOrNull { it.compatState() != Call.STATE_HOLDING } ?: calls.lastOrNull()
         if (selected !== next || next?.compatState() != Call.STATE_ACTIVE) tone?.cancel()
         selected = next
+        accounts = if (next?.compatState() == Call.STATE_SELECT_PHONE_ACCOUNT)
+            next.details.extras?.getParcelableArrayList<android.telecom.PhoneAccountHandle>(
+                Call.AVAILABLE_PHONE_ACCOUNTS).orEmpty() else emptyList()
         if (next == null) {
             mutable.value = CallUiState(phase = VoicePhase.DISCONNECTED)
         } else {
@@ -78,7 +82,12 @@ object InAppCallController {
             }
             mutable.value = CallUiState(ids.getValue(next), phase, display,
                 details.callDirection == Call.Details.DIRECTION_INCOMING || phase == VoicePhase.RINGING,
-                toneBusy = lock.isLocked)
+                toneBusy = lock.isLocked, accountLabels = accounts.mapIndexed { index, handle ->
+                    val label = runCatching {
+                        service?.getSystemService(TelecomManager::class.java)?.getPhoneAccount(handle)?.label
+                    }.getOrNull()
+                    "Line ${index + 1}" + (label?.let { " · $it" } ?: "")
+                })
             audio(service?.callAudioState)
         }
         service?.render(mutable.value)
@@ -100,6 +109,12 @@ object InAppCallController {
             "end" -> if (!ringing) call.disconnect()
             "resume" -> if (call.compatState() == Call.STATE_HOLDING) call.unhold()
         }
+    }
+
+    fun chooseLine(ui: CallUiState, index: Int) {
+        val call = selected ?: return
+        if (ui != state.value || call.compatState() != Call.STATE_SELECT_PHONE_ACCOUNT) return
+        accounts.getOrNull(index)?.let { call.phoneAccountSelected(it, false) }
     }
 
     fun mute(id: String) {
