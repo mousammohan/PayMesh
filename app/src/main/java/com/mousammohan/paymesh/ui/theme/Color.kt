@@ -40,7 +40,7 @@ val WaitingDotAmber = Color(0xFFF7944A)
 // Text Colors
 val TextPrimary = Color(0xFFFCDCC3).copy(alpha = 0.96f)
 val TextSecondary = Color(0xFFB5A99F)
-val TextMuted = Color(0xFF857970)
+val TextMuted = Color(0xFF968A80)
 val TextOnAmber = Color(0xFF140C06)
 
 // Chart Dots

@@ -745,12 +745,25 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 InAppCallController.acceptDisclosure(context)
                                 showDisclosure = false
                             },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = com.mousammohan.paymesh.ui.theme.AmberPeach,
+                                contentColor = com.mousammohan.paymesh.ui.theme.TextOnAmber,
+                                disabledContainerColor = com.mousammohan.paymesh.ui.theme.HairlineBorder,
+                                disabledContentColor = com.mousammohan.paymesh.ui.theme.TextMuted
+                            ),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("permission_gate_continue")
-                        ) { Text("Continue") }
+                        ) { Text("CONTINUE") }
                     },
                     dismissButton = {
-                        TextButton(onClick = { recheckAllPermissions() }) { Text("Check again") }
-                    }
+                        TextButton(onClick = { recheckAllPermissions() }) {
+                            Text("CHECK AGAIN", color = com.mousammohan.paymesh.ui.theme.AmberPeach)
+                        }
+                    },
+                    containerColor = com.mousammohan.paymesh.ui.theme.CardSurface,
+                    titleContentColor = com.mousammohan.paymesh.ui.theme.TextPrimary,
+                    textContentColor = com.mousammohan.paymesh.ui.theme.TextSecondary,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
                 )
             } else if (body != null) {
                 ReviewDialog(body, rows, repo, activeId, { dismissShare(); text = null }) { id ->
