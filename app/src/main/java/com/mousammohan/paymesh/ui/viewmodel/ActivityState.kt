@@ -18,13 +18,14 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
             PaymentStatus.FAILED, PaymentStatus.CANCELLED -> TransactionStatus.FAILED
             else -> TransactionStatus.WAITING
         }
-        val evidence = when (p.displayStatus) {
-            PaymentStatus.CONFIRMED -> "Incoming bank SMS matched"
-            PaymentStatus.MESSAGE_MATCHED -> if (p.receivedSmsMatch) "Unverified · Incoming SMS matched" else "Unverified · Shared message"
-            PaymentStatus.UNVERIFIED -> "Unverified · Check with bank"
-            PaymentStatus.FAILED -> "Bank reported failure"
-            PaymentStatus.CANCELLED -> "Cancelled locally"
-            PaymentStatus.NEEDS_REVIEW -> "Check bank statement"
+        val evidence = when {
+            p.status == PaymentStatus.CONFIRMED && p.manuallyConfirmed -> "Reported paid on bank call · Verify statement"
+            p.displayStatus == PaymentStatus.CONFIRMED -> "Incoming bank SMS matched"
+            p.displayStatus == PaymentStatus.MESSAGE_MATCHED -> if (p.receivedSmsMatch) "Unverified · Incoming SMS matched" else "Unverified · Shared message"
+            p.displayStatus == PaymentStatus.UNVERIFIED -> "Unverified · Check with bank"
+            p.displayStatus == PaymentStatus.FAILED -> p.failureReason ?: "Bank reported failure"
+            p.displayStatus == PaymentStatus.CANCELLED -> "Cancelled locally"
+            p.displayStatus == PaymentStatus.NEEDS_REVIEW -> "Check bank statement"
             else -> "Waiting for bank confirmation"
         }
         val name = p.payeeName.ifBlank { p.payee }
@@ -32,7 +33,7 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
             status = status, dateBucket = dates.format(date), timestampMillis = p.createdAtMillis,
             dayOfWeekIndex = if (date.toLocalDate() in monday..today) date.dayOfWeek.value - 1 else -1,
             utrRef = p.bankReference ?: "Unavailable",
-            channelLabel = if (p.channel == HandoffChannel.IVR_123PAY) "Bank call" else "Bank menu",
+            channelLabel = "Bank call",
             accountId = 1, note = p.note, localId = p.id, verificationSource = evidence, acceptsMessage = p.status == PaymentStatus.WAITING_CONFIRMATION)
     }
     val week = transactions.filter { it.dayOfWeekIndex >= 0 && it.status != TransactionStatus.FAILED }
@@ -58,6 +59,7 @@ internal fun activityState(prefs: AppSettings, rows: List<PaymentIntent>, today:
         notifications = alerts, unreadNotificationCount = alerts.count { it.isUnread },
         weeklySummary = summary, waitingTransactions = transactions.filter { it.status == TransactionStatus.WAITING },
         recentPaidTransactions = transactions.take(5), settings = PayMeshSettings(
-            maskBalanceByDefault = prefs.maskAmount, offlineTxnLimitRupees = prefs.paymentLimit.toLong(),
-            language = Rails.USSD_LANGUAGES.entries.first { it.value == prefs.ussdCode }.key))
+            maskBalanceByDefault = prefs.maskAmount,
+            offlineTxnLimitRupees = minOf(prefs.paymentLimit.toLong(), Rails.IVR_APP_CAP_RUPEES),
+            language = "English"))
 }

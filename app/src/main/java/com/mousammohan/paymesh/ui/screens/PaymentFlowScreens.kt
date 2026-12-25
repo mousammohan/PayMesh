@@ -55,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,9 +117,14 @@ fun AfterScanScreen(
     offlineLimitRupees: Long,
     onContinue: (PendingPaymentDraft) -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCheckBalanceClick: (() -> Unit)? = null
 ) {
-    var recipient by remember(draft.payeePhone) { mutableStateOf(draft.payeePhone) }
+    val qrMobile = remember(draft.qr?.vpa) { draft.qr?.extractedMobile() }
+    val isLetterVpa = draft.qr != null && qrMobile == null
+    var recipient by remember(draft.payeePhone, qrMobile) {
+        mutableStateOf(draft.payeePhone.ifBlank { qrMobile.orEmpty() })
+    }
     var amountText by remember(draft.amountRupees) {
         mutableStateOf(draft.fixedPaise?.let { java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() } ?: draft.amountRupees.takeIf { it > 0 }?.toString().orEmpty())
     }
@@ -166,15 +172,98 @@ fun AfterScanScreen(
                 }
             }
 
-            Text("Bank calls require the recipient’s UPI-linked number. Verify it with the recipient before continuing.", style = MaterialTheme.typography.bodySmall)
+            if (qrMobile != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BronzeBadgeBg,
+                    border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Mobile number read from QR. Always check the recipient name spoken by your bank on the 123PAY call before entering your PIN.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary)
+                        )
+                    }
+                }
+            } else if (isLetterVpa) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardSurfaceInset,
+                    border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(18.dp))
+                        Text(
+                            "This QR uses a letter UPI ID (${draft.payeeUpi}). 123PAY voice calls need a 10-digit mobile number. Enter the shop’s UPI-linked mobile number below or use Pay contact.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary)
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    "Bank calls require the recipient’s UPI-linked mobile number. Verify it with the recipient before continuing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+            if (draft.fixedPaise != null && draft.fixedPaise % 100L != 0L) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ErrorBg,
+                    border = BorderStroke(1.dp, ErrorCoral.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "This QR asks for an amount with paise. 123PAY supports whole rupees only — ask the merchant for a whole-rupee amount or another payment method.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = ErrorCoral),
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
             OutlinedTextField(
                 value = recipient,
                 onValueChange = { recipient = it.take(32); warning = null },
                 label = { Text("Recipient mobile number") },
+                prefix = {
+                    Text("+91 ", style = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono, color = AmberPeach))
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("after_scan_mobile_input")
             )
+            Text(
+                "FIRST TIME? TEST ₹1–₹10 · MAX CAP ₹4,999",
+                style = MaterialTheme.typography.labelSmall.copy(color = AmberPeachBright, letterSpacing = 0.7.sp)
+            )
+            if (onCheckBalanceClick != null) {
+                Surface(
+                    onClick = onCheckBalanceClick,
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, HairlineBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("LOW BALANCE? CHECK FIRST", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
+                            Text(
+                                "If balance is low, the bank call declines before debiting.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("CHECK", style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach))
+                    }
+                }
+            }
             // Amount card
             DarkBorderedCard(cornerRadius = 26.dp, backgroundColor = CardSurface) {
                 Column(
@@ -307,7 +396,8 @@ fun ConfirmPaymentScreen(
     options: @Composable () -> Unit,
     onConfirmAndCall: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCheckBalanceClick: (() -> Unit)? = null
 ) {
     val isContact = draft.source != PaySource.QR
 
@@ -404,6 +494,15 @@ fun ConfirmPaymentScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            if (onCheckBalanceClick != null) {
+                PayMeshOutlinedPillButton(
+                    label = "CHECK BANK BALANCE FIRST",
+                    onClick = onCheckBalanceClick,
+                    textColor = AmberPeach,
+                    borderColor = AmberPeach.copy(alpha = 0.45f),
+                    height = 46.dp
+                )
+            }
             options()
             PayMeshCapsuleButton(
                 label = "Continue",
@@ -424,12 +523,205 @@ fun PayingPopupScreen(
     onWaiting: () -> Unit, onPaste: () -> Unit,
     progress: PaymentCallProgress? = null, toggleHelp: () -> Unit = {},
     callState: CallUiState? = null, onContinueWaiting: (() -> Unit)? = null,
-    waitingForCall: Boolean = false, cancelAnswer: () -> Unit = {}
+    waitingForCall: Boolean = false, cancelAnswer: () -> Unit = {},
+    onBankSaidSuccess: (() -> Unit)? = null,
+    onBankSaidFailed: (() -> Unit)? = null,
+    onLowBalance: (() -> Unit)? = null,
+    onKeepWaiting: (() -> Unit)? = null
 ) {
+    val assist by com.mousammohan.paymesh.telephony.PaymentCallAssist.state.collectAsState()
+    var showKeypad by remember(callState?.id) { mutableStateOf(false) }
+
+    // Backend inbuilt dialer + Processing-only frontend (generic keypad only on explicit tap).
     if (callState != null && callState.live) {
-        CallControls(callState, waiting = onContinueWaiting)
+        val ringing = callState.phase == com.mousammohan.paymesh.telephony.VoicePhase.RINGING
+        val active = callState.phase == com.mousammohan.paymesh.telephony.VoicePhase.ACTIVE
+        val held = callState.phase == com.mousammohan.paymesh.telephony.VoicePhase.HELD
+        val controller = com.mousammohan.paymesh.telephony.InAppCallController
+        val assisted = assist.id == callState.id && !callState.incoming && active
+
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+        ) {
+            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.fillMaxSize(), color = AmberPeach,
+                    strokeWidth = 3.5.dp, trackColor = BronzeBadgeBg
+                )
+                com.mousammohan.paymesh.ui.components.PayMeshLogoMark(size = 48.dp)
+            }
+
+            Text(
+                text = when {
+                    ringing -> if (callState.autoAnswered) "Bank callback connected" else "Incoming call"
+                    held -> "Call on hold"
+                    showKeypad -> "Generic keypad"
+                    else -> "Processing"
+                },
+                style = MaterialTheme.typography.headlineLarge.copy(fontFamily = PlusJakartaSans),
+                textAlign = TextAlign.Center
+            )
+
+            Text(
+                text = when {
+                    ringing -> "Caller ID is unverified. Answer only if you started this bank payment."
+                    callState.autoAnswered -> com.mousammohan.paymesh.telephony.AUTO_NOTICE
+                    assisted && assist.status.isNotBlank() -> assist.status
+                    active && showKeypad -> "Digits go directly to the bank call only. Never shown, counted, stored, or logged."
+                    active -> "Listen carefully to the bank voice and confirm the recipient name and amount before approving."
+                    else -> "Calling your bank via 123PAY. Keep this screen open."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (ringing || callState.autoAnswered) AmberPeach else TextSecondary,
+                textAlign = TextAlign.Center
+            )
+
+            // Compact speaker/volume indicator during active payment call
+            if (active) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (callState.speaker && !callState.muted) MintPillBg else BronzeBadgeBg,
+                    border = BorderStroke(1.dp, if (callState.speaker && !callState.muted) MintPillBorder else AmberPeach.copy(alpha = 0.5f))
+                ) {
+                    Text(
+                        text = buildString {
+                            append(if (callState.speaker) "Speaker ON" else "Speaker OFF")
+                            append(" · ")
+                            append(if (callState.muted) "Muted" else "Mic unmuted")
+                            if (callState.volumePercent > 0) append(" · Vol ${callState.volumePercent}%")
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = if (callState.speaker && !callState.muted) MintReady else AmberPeach
+                        ),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            if (record != null) DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(record.amount.display(), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans, color = AmberPeach))
+                        Text(record.reference, style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono, color = TextMuted))
+                    }
+                    Text(record.payeeName.ifBlank { record.payee }, style = MaterialTheme.typography.titleSmall)
+                    if (record.payeeName.isNotBlank()) Text(record.payee, style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono, color = TextSecondary))
+                }
+            }
+
+            // Dual-SIM inline line selection (never stall silently)
+            if (callState.accountLabels.isNotEmpty()) {
+                Text("Select your bank-registered SIM line", color = AmberPeach, style = MaterialTheme.typography.labelLarge)
+                callState.accountLabels.forEachIndexed { index, label ->
+                    PayMeshOutlinedPillButton(label = label, onClick = { controller.chooseLine(callState, index) }, height = 48.dp)
+                }
+            }
+
+            // Auto-DTMF live controls (stop before confirmation/PIN)
+            if (assisted && !showKeypad) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (assist.filling && assist.canSkip) {
+                        androidx.compose.material3.AssistChip(
+                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.skip(callState.id) },
+                            label = { Text("Send Next") }
+                        )
+                    }
+                    if (assist.filling) {
+                        androidx.compose.material3.AssistChip(
+                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.stop() },
+                            label = { Text("Stop Auto-Fill") }
+                        )
+                    }
+                }
+            }
+
+            if (ringing) {
+                PayMeshCapsuleButton(label = "Continue to answer", onClick = { controller.act(callState.id, "answer") })
+                PayMeshOutlinedPillButton(label = "Decline", onClick = { controller.act(callState.id, "decline") }, textColor = ErrorCoral, borderColor = ErrorCoral.copy(alpha = 0.5f))
+            } else if (held) {
+                PayMeshCapsuleButton(label = "Resume call", onClick = { controller.act(callState.id, "resume") })
+            } else if (active) {
+                // Step 10: Reveal generic keypad ONLY when user taps this explicit button
+                if (!showKeypad) {
+                    PayMeshCapsuleButton(
+                        label = "Bank is asking for UPI PIN",
+                        onClick = {
+                            com.mousammohan.paymesh.telephony.PaymentCallAssist.stop()
+                            showKeypad = true
+                        },
+                        testTag = "open_generic_keypad_button"
+                    )
+                    if (!callState.speaker || callState.muted) {
+                        PayMeshOutlinedPillButton(
+                            label = "Turn speaker ON & raise volume",
+                            onClick = { controller.ensureSpeakerAndVolume(callState.id) },
+                            height = 46.dp
+                        )
+                    }
+                } else {
+                    // Generic 0-9 * # keypad — zero display, zero dots, zero count, zero logging/storage.
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf("123", "456", "789", "*0#").forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { key ->
+                                    androidx.compose.material3.FilledTonalButton(
+                                        onClick = { controller.tap(callState.id, key) },
+                                        enabled = !callState.toneBusy && !assist.filling,
+                                        modifier = Modifier.weight(1f).height(58.dp),
+                                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = com.mousammohan.paymesh.ui.theme.CardSurfaceElevated,
+                                            contentColor = AmberPeach
+                                        )
+                                    ) {
+                                        Text(key.toString(), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.AssistChip(
+                            enabled = !callState.toneBusy,
+                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, null, menuOnly = true) },
+                            label = { Text("Send 1") }
+                        )
+                        androidx.compose.material3.AssistChip(
+                            enabled = !callState.toneBusy,
+                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, true) },
+                            label = { Text("Send Mobile") }
+                        )
+                        androidx.compose.material3.AssistChip(
+                            enabled = !callState.toneBusy,
+                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, false) },
+                            label = { Text("Send Amount") }
+                        )
+                    }
+                    PayMeshOutlinedPillButton(label = "Hide keypad", onClick = { showKeypad = false }, height = 46.dp)
+                }
+                PayMeshOutlinedPillButton(
+                    label = "End call",
+                    onClick = { controller.act(callState.id, "end") },
+                    textColor = ErrorCoral,
+                    borderColor = ErrorCoral.copy(alpha = 0.5f),
+                    height = 48.dp
+                )
+            } else {
+                // Dialing
+                PayMeshOutlinedPillButton(
+                    label = "Cancel call",
+                    onClick = { controller.act(callState.id, "end") },
+                    textColor = ErrorCoral,
+                    borderColor = ErrorCoral.copy(alpha = 0.5f),
+                    height = 48.dp
+                )
+            }
+        }
         return
     }
+
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(24.dp),
@@ -455,22 +747,44 @@ fun PayingPopupScreen(
                 Text(record.reference, fontFamily = JetBrainsMono, color = TextMuted)
             }
         }
-        if (progress == PaymentCallProgress.ON_CALL || progress == PaymentCallProgress.PIN_HELP) {
-            PayMeshOutlinedPillButton(
-                label = if (progress == PaymentCallProgress.ON_CALL) "UPI PIN instructions" else "Back to call instructions",
-                onClick = toggleHelp
-            )
-        }
         if (waitingForCall) {
-            Text("Auto-answer armed · The next caller could hear you. Caller ID is unverified.", color = AmberPeach)
+            Text("Waiting for bank callback · Auto-answer armed (caller ID is unverified).", color = AmberPeach, textAlign = TextAlign.Center)
             PayMeshOutlinedPillButton(label = "Cancel auto-answer", onClick = cancelAnswer)
+        }
+        if (canReview && !waitingForCall && onBankSaidSuccess != null && onBankSaidFailed != null && onKeepWaiting != null) {
+            Text(
+                "BANK CONFIRMATION",
+                style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach, letterSpacing = 1.0.sp)
+            )
+            Text(
+                "PayMesh cannot hear your bank call and does not auto-read SMS. What did the bank say?",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                textAlign = TextAlign.Center
+            )
+            PayMeshCapsuleButton(label = "BANK SAID SUCCESS", onClick = onBankSaidSuccess)
+            PayMeshOutlinedPillButton(label = "NOT SURE · KEEP WAITING", onClick = onKeepWaiting)
+            if (onLowBalance != null) {
+                PayMeshOutlinedPillButton(
+                    label = "INSUFFICIENT BALANCE",
+                    onClick = onLowBalance,
+                    textColor = AmberPeachBright,
+                    borderColor = AmberPeach.copy(alpha = 0.45f)
+                )
+            }
+            PayMeshOutlinedPillButton(
+                label = "BANK SAID FAILED",
+                onClick = onBankSaidFailed,
+                textColor = ErrorCoral,
+                borderColor = ErrorCoral.copy(alpha = 0.5f)
+            )
         }
         if (matching) androidx.compose.material3.TextButton(onClick = stopMatching) {
             Text("Stop SMS matching")
         }
         if (canReview) {
-            PayMeshCapsuleButton(label = "Check local status", onClick = onWaiting)
-            PayMeshOutlinedPillButton(label = "Review bank message", onClick = onPaste)
+            PayMeshOutlinedPillButton(label = "Check local status", onClick = onWaiting)
+            PayMeshOutlinedPillButton(label = "Paste bank message (manual)", onClick = onPaste)
         }
     }
 }
@@ -516,7 +830,11 @@ fun PaymentSuccessScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text("Verify the debit in your bank statement.", color = TextSecondary)
-            Text("Bank SMS matched", style = MaterialTheme.typography.headlineSmall.copy(color = MintReady))
+            Text(
+                transaction?.verificationSource?.takeIf { it.isNotBlank() } ?: "Reported from bank confirmation",
+                style = MaterialTheme.typography.headlineSmall.copy(color = MintReady),
+                textAlign = TextAlign.Center
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = formatInr(transaction?.amountPaise ?: 0L),

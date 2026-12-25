@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.data.model.BankAccountEntity
 import com.mousammohan.paymesh.data.model.BankOption
 import com.mousammohan.paymesh.data.model.SupportedIndianBanks
@@ -219,16 +220,24 @@ fun BalanceCheckScreen(
             }
 
             Text(
-                text = "Choose Balance or Mini Statement in the bank session.",
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans)
+                text = "123PAY BALANCE CHECK",
+                style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach, letterSpacing = 1.0.sp)
             )
             Text(
-                text = activeAccount?.shortChipLabel ?: "Select bank",
+                text = "Check real balance with your bank",
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+            )
+            Text(
+                text = "PayMesh has no internet and never shows a fake balance. Call your bank’s 123PAY number and choose Balance / Mini Statement. If balance is low during a payment, the bank call declines before debiting.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
+            Text(
+                text = (activeAccount?.shortChipLabel ?: "SELECT BANK").uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(color = AmberPeach)
+            )
 
-            com.mousammohan.paymesh.ui.components.PayMeshCapsuleButton(label = "Open bank", onClick = onResultReady)
+            com.mousammohan.paymesh.ui.components.PayMeshCapsuleButton(label = "CALL BANK FOR BALANCE", onClick = onResultReady)
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedButton(
                 onClick = onCancelClick,

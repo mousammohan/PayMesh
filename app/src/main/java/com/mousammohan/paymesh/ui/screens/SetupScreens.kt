@@ -95,7 +95,7 @@ import com.mousammohan.paymesh.ui.theme.TextMuted
 import com.mousammohan.paymesh.ui.theme.TextPrimary
 import com.mousammohan.paymesh.ui.theme.TextSecondary
 
-private val WarmSetupAmber = Color(0xFFEA8E4C)
+private val WarmSetupAmber = Color(0xFFF7944A)
 private val SelectedTileBg = Color(0xFF28190E)
 private val SelectedTileBorder = Color(0xFFAD6834)
 

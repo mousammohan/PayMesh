@@ -1,7 +1,7 @@
 package com.mousammohan.paymesh.domain
 
 /**
- * Step-by-step guide shown over the bank USSD/IVR session so the payment
+ * Step-by-step guide shown over the bank voice-call session so the payment
  * feels like one flow. PayMesh only displays what it already knows and
  * lets the user copy the payee/amount: it never reads the dialler, never
  * uses accessibility, and never sees or asks for the UPI PIN. The user
@@ -52,58 +52,33 @@ object PaymentGuides {
         val amountText = amount.display()
         val amountCopy = amountCopyValue(amount)
         val payeeDisplay = payeeName.ifBlank { payee }
-        val steps = when (channel) {
-            HandoffChannel.USSD_99 -> listOf(
-                GuideStep(
-                    "Check the name",
-                    "Payee and amount are prefilled in the *99# code. " +
-                        "The bank shows a name: it must match $payeeDisplay, " +
-                        "and the amount must be $amountText. If the prefilled " +
-                        "code fails, dial plain *99# from the waiting screen " +
-                        "and enter $payee yourself.",
-                    copyValue = payee, copyLabel = "Copy UPI ID",
-                ),
-                GuideStep(
-                    "PIN in the bank menu",
-                    "Enter your UPI PIN in the bank menu only. " +
-                        "Never type it in PayMesh or tell anyone. " +
-                        "If the menu then asks, choose 2 to exit.",
-                    copyValue = amountCopy, copyLabel = "Copy amount",
-                ),
-                GuideStep(
-                    "Wait for the bank SMS",
-                    "Check your bank statement or bank SMS " +
-                        "before marking this paid. Do not pay again meanwhile.",
-                ),
-            )
-            else -> listOf(
-                GuideStep(
-                    "Enter details on the call",
-                    "When prompted, use the phone keypad to enter $payee and $amountText.",
-                    copyValue = payee, copyLabel = "Copy number",
-                ),
-                GuideStep(
-                    "Check the name, then confirm",
-                    "The voice announces a name: it must match " +
-                        "$payeeDisplay before you confirm. Wrong name: " +
-                        "hang up, do not enter the PIN.",
-                    copyValue = amountCopy, copyLabel = "Copy amount",
-                ),
-                GuideStep(
-                    "PIN on the bank call",
-                    "Enter your UPI PIN on the bank call only. " +
-                        "Never type it in PayMesh or tell anyone.",
-                ),
-                GuideStep(
-                    "Wait for the bank SMS",
-                    "Check your bank statement or bank SMS " +
-                        "before marking this paid. Do not pay again meanwhile.",
-                ),
-            )
-        }
+        val steps = listOf(
+            GuideStep(
+                "Enter details on the call",
+                "When prompted, use the phone keypad to enter $payee and $amountText.",
+                copyValue = payee, copyLabel = "Copy number",
+            ),
+            GuideStep(
+                "Check the name, then confirm",
+                "The voice announces a name: it must match " +
+                    "$payeeDisplay before you confirm. Wrong name: " +
+                    "hang up, do not enter the PIN.",
+                copyValue = amountCopy, copyLabel = "Copy amount",
+            ),
+            GuideStep(
+                "PIN on the bank call",
+                "Enter your UPI PIN on the bank call only. " +
+                    "Never type it in PayMesh or tell anyone.",
+            ),
+            GuideStep(
+                "Wait for the bank SMS",
+                "Check your bank statement or bank SMS " +
+                    "before marking this paid. Do not pay again meanwhile.",
+            ),
+        )
         return PaymentGuide(
             channel = channel,
-            railLabel = if (channel == HandoffChannel.USSD_99) "QR Pay · *99#" else "Phone Pay · 123PAY",
+            railLabel = "Phone Pay · 123PAY",
             amountDisplay = amountText,
             amountCopyValue = amountCopy,
             payeeDisplay = payeeDisplay,

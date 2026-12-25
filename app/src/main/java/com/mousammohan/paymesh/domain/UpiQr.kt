@@ -14,12 +14,38 @@ data class UpiQrPayment(
     /** Dynamic per-bill QR: amount is fixed and may expire server-side. */
     val fixedAmount: Boolean get() = amount != null
     val isDynamic: Boolean get() = transactionRef.isNotBlank()
+
+    /**
+     * Extracts a 10-digit Indian mobile number from a mobile-based VPA
+     * (e.g. `9876543210@ybl`, `919876543210@paytm`, `09876543210@okaxis`).
+     * Returns null for letter-based VPAs (e.g. `shopname@okicici`).
+     */
+    fun extractedMobile(): String? {
+        val local = vpa.substringBefore('@').trim()
+        if (local.isEmpty() || local.any { !it.isDigit() }) return null
+        return Rails.normaliseIndianMobile(local)
+    }
+
+    val isMobileVpa: Boolean get() = extractedMobile() != null
+    val isLetterVpa: Boolean get() = !isMobileVpa
 }
 
 sealed interface QrParseResult {
     data class Ok(val payment: UpiQrPayment) : QrParseResult
     data class Error(val reason: Reason) : QrParseResult
-    enum class Reason { NOT_UPI, NO_PAYEE, INVALID_VPA, INVALID_AMOUNT, UNSUPPORTED_CURRENCY, MALFORMED, CARD_QR }
+    enum class Reason {
+        NOT_UPI, NO_PAYEE, INVALID_VPA, INVALID_AMOUNT, UNSUPPORTED_CURRENCY, MALFORMED, CARD_QR;
+
+        fun userMessage(): String = when (this) {
+            CARD_QR -> "This is a BharatQR/card QR, not a UPI payment QR. Ask for a UPI QR or shop mobile number."
+            NOT_UPI -> "Not a UPI payment QR. Try another image or enter the shop's mobile number."
+            NO_PAYEE -> "This QR has no recipient UPI ID. Ask for a clearer QR or pay by mobile number."
+            INVALID_VPA -> "Invalid UPI ID inside QR. Check the QR or pay using a 10-digit mobile number."
+            INVALID_AMOUNT -> "This QR contains an invalid amount. Enter the amount manually instead."
+            UNSUPPORTED_CURRENCY -> "Only INR (₹) UPI QR codes are supported."
+            MALFORMED -> "QR data could not be read cleanly. Try a sharper photo or pay by mobile number."
+        }
+    }
 }
 
 object UpiQrParser {

@@ -50,7 +50,6 @@ class DomainTest {
         assertTrue(Rails.checkAmount(Money.ofRupees(4999), HandoffChannel.IVR_123PAY) is Rails.AmountCheck.Ok)
         assertTrue(Rails.checkAmount(Money.ofRupees(5000), HandoffChannel.IVR_123PAY) is Rails.AmountCheck.Error)
         assertTrue(Rails.checkAmount(Money.parse("10.50"), HandoffChannel.IVR_123PAY) is Rails.AmountCheck.Error)
-        assertTrue(Rails.checkAmount(Money.ofRupees(5000), HandoffChannel.USSD_99) is Rails.AmountCheck.Ok)
-        assertTrue(Rails.checkAmount(Money.ofRupees(5001), HandoffChannel.USSD_99) is Rails.AmountCheck.Error)
+        assertTrue(Rails.checkAmount(Money.ofRupees(100), HandoffChannel.SMS) is Rails.AmountCheck.Error)
     }
 }

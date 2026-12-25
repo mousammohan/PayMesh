@@ -19,6 +19,19 @@ object DialerRoleHelper {
     fun isInAppDialerReady(context: Context) = manager(context)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
     fun buildRoleRequestIntent(context: Context): Intent? =
         manager(context)?.createRequestRoleIntent(RoleManager.ROLE_DIALER)
+
+    fun buildAppInfoIntent(context: Context): Intent =
+        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun buildDefaultAppsIntent(context: Context): Intent {
+        val intent = Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (intent.resolveActivity(context.packageManager) != null) intent
+            else Intent(android.provider.Settings.ACTION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }
 
 object Dialer {
@@ -48,8 +61,11 @@ object Dialer {
                 if (session != null) args.putBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS,
                     Bundle().apply { putString(SESSION_KEY, session) })
                 if (slot >= 0) {
-                    val account = SimInfo.resolvePhoneAccountHandle(context, slot) ?: return false
-                    args.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+                    // Null handle: place without one and let Telecom surface
+                    // STATE_SELECT_PHONE_ACCOUNT in PayMesh instead of failing.
+                    SimInfo.resolvePhoneAccountHandle(context, slot)?.let { account ->
+                        args.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+                    }
                 }
                 val telecom = context.getSystemService(TelecomManager::class.java) ?: return false
                 telecom.placeCall(uri, args)

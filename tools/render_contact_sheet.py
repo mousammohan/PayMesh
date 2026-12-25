@@ -106,7 +106,7 @@ def tutorial():
     text(d,(176,y+162),"PayMesh Offline Card",fit(d,"PayMesh Offline Card",PW-240,19,True))
     text(d,(176,y+194),"Not a bank card",F(16),(205,205,205))
     y+=282
-    facts=["No internet needed — uses *99# USSD & 123PAY IVR","Bank-verified SMS matching & offline encryption","₹4,999 safety cap per transaction"]
+    facts=["No internet needed — uses 123PAY bank voice call","Optional bank SMS matching & offline encryption","₹4,999 safety cap per transaction"]
     for fact in facts:
         lines=wrap(d,fact,F(19),w-76); h=max(64,28+len(lines)*25)
         d.rounded_rectangle([x,y,x+w,y+h],20,fill=(255,145,92),outline=(255,205,180))
@@ -129,7 +129,7 @@ def analytics():
     for i,m in enumerate(["Jul","Aug","Sep","Oct","Nov","Dec"]):
         text(d,(x+i*(w-16)//5,556),m,F(16),WHITE,"ma")
     text(d,(x,642),"Category Breakdown",F(30,True),INK)
-    rows=[("QR payments","*99# · 8 payments","₹1,200"),("Phone payments","123PAY · 3 payments","₹642"),("Waiting on bank","Check before retry","1")]
+    rows=[("QR payments","123PAY · 8 payments","₹1,200"),("Phone payments","123PAY · 3 payments","₹642"),("Waiting on bank","Check before retry","1")]
     for i,(name,sub,amt) in enumerate(rows):
         y=706+i*104
         d.ellipse([x,y,x+54,y+54],fill=(255,227,194)); text(d,(x+27,y+27),name[0],F(20,True),(240,55,10),"mm")
@@ -146,7 +146,7 @@ def scanner():
         d.rounded_rectangle([bx,28,bx+48,76],14,outline=(220,220,220),width=2); text(d,(bx+24,52),label,F(24,True),INK,"mm")
     title="PayMesh QR Scanner"; text(d,(PW//2,52),title,fit(d,title,PW-176,25,True),INK,"mm")
     d.rectangle([0,96,PW,164],fill=(42,26,8))
-    banner="⚠ Offline Safety Cap: ₹4,999 max • Dial *99# USSD after scan"
+    banner="⚠ Offline Safety Cap: ₹4,999 max • 123PAY bank call after scan"
     text(d,(PW//2,130),"\n".join(wrap(d,banner,F(17,True),PW-44)),F(17,True),(255,180,92),"mm",spacing=3)
     d.rectangle([0,164,PW,700],fill=(10,10,10))
     fx0,fy0,fx1,fy1=58,226,PW-58,574; L=58
@@ -165,7 +165,7 @@ def scanner():
     text(d,(PW//2,736),"Enter Amount",F(19),GREY,"mm"); text(d,(PW//2,796),"₹425.00",F(58,True),INK,"mm")
     payee="Payee: KUNJU'S JAMROLLS"; pw=min(w,tw(d,payee,F(17,True))+44)
     pill(d,[(PW-pw)//2,842,(PW+pw)//2,884],(245,245,245)); text(d,(PW//2,863),payee,fit(d,payee,pw-32,17,True),INK,"mm")
-    d.rounded_rectangle([x,904,x+w,966],18,fill=INK); text(d,(PW//2,935),"Call *99# USSD to Pay",F(21,True),WHITE,"mm")
+    d.rounded_rectangle([x,904,x+w,966],18,fill=INK); text(d,(PW//2,935),"Call 123PAY to Pay",F(21,True),WHITE,"mm")
     d.rounded_rectangle([x,982,x+w,1036],18,outline=(220,220,220),width=2); text(d,(PW//2,1009),"Import from Gallery",F(20,True),INK,"mm")
     return im
 

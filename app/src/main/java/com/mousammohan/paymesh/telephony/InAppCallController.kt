@@ -1,10 +1,14 @@
 @file:Suppress("DEPRECATION")
 package com.mousammohan.paymesh.telephony
 
-import android.os.Build
 import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import android.os.OutcomeReceiver
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
+import android.telecom.CallEndpointException
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import kotlinx.coroutines.*
@@ -20,18 +24,25 @@ object InAppCallController {
     val state = mutable.asStateFlow()
     private val duration = MutableStateFlow(ToneDuration.STANDARD)
     val cadence = duration.asStateFlow()
-    private val answerPref = MutableStateFlow(false)
-    private val fillPref = MutableStateFlow(false)
+    private val answerPref = MutableStateFlow(true)
+    private val fillPref = MutableStateFlow(true)
     val autoAnswer = answerPref.asStateFlow()
     val autoFill = fillPref.asStateFlow()
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences("paymesh_dialer_prefs", Context.MODE_PRIVATE)
     fun loadPreferences(context: Context) {
         val p = prefs(context)
-        answerPref.value = p.getBoolean("auto_answer_session", false)
-        fillPref.value = p.getBoolean("auto_fill_ivr", false)
+        answerPref.value = p.getBoolean("auto_answer_session", true)
+        fillPref.value = p.getBoolean("auto_fill_ivr", true)
+        disclosurePref.value = p.getBoolean("dialer_disclosure_accepted", false)
         duration.value = ToneDuration.values().firstOrNull { it.name == p.getString("dtmf_cadence", null) }
             ?: ToneDuration.STANDARD
+    }
+    private val disclosurePref = MutableStateFlow(false)
+    val disclosureAccepted = disclosurePref.asStateFlow()
+    fun acceptDisclosure(context: Context) {
+        disclosurePref.value = true
+        prefs(context).edit().putBoolean("dialer_disclosure_accepted", true).apply()
     }
     fun setAutoAnswer(context: Context, enabled: Boolean) {
         if (!enabled) PaymentCallAssist.reset()
@@ -49,6 +60,7 @@ object InAppCallController {
     }
 
     private var service: PayMeshInCallService? = null
+    private var availableEndpoints: List<Any> = emptyList()
     private val ids = linkedMapOf<Call, String>()
     private var accounts = emptyList<android.telecom.PhoneAccountHandle>()
     private var selected: Call? = null
@@ -57,6 +69,9 @@ object InAppCallController {
     internal fun canSend(call: Call) = selected === call && ids.size == 1 &&
         call.compatState() == Call.STATE_ACTIVE && service?.let { DialerRoleHelper.isInAppDialerReady(it) } == true
     private var tone: Job? = null
+    private val volumeSnapshot = VolumeSnapshot()
+    private var paymentAudioAppliedForId: String = ""
+    private var userManuallyMuted = false
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) = refresh()
         override fun onDetailsChanged(call: Call, details: Call.Details) = refresh()
@@ -82,6 +97,9 @@ object InAppCallController {
 
     internal fun clear(owner: PayMeshInCallService) {
         if (owner !== service) return
+        restorePaymentAudio(owner)
+        paymentAudioAppliedForId = ""
+        userManuallyMuted = false
         service = null
         if (ids.isNotEmpty()) PaymentCallAssist.reset()
         ids.keys.forEach { it.unregisterCallback(callback); PaymentCallAssist.removed(it) }
@@ -100,6 +118,10 @@ object InAppCallController {
             next.details.extras?.getParcelableArrayList<android.telecom.PhoneAccountHandle>(
                 Call.AVAILABLE_PHONE_ACCOUNTS).orEmpty() else emptyList()
         if (next == null) {
+            restorePaymentAudio(service)
+            paymentAudioAppliedForId = ""
+            userManuallyMuted = false
+            availableEndpoints = emptyList()
             mutable.value = CallUiState(phase = VoicePhase.DISCONNECTED)
         } else {
             val details = next.details
@@ -112,14 +134,27 @@ object InAppCallController {
                 Call.STATE_HOLDING -> VoicePhase.HELD
                 else -> VoicePhase.DIALING
             }
-            mutable.value = CallUiState(ids.getValue(next), phase, display,
+            val callId = ids.getValue(next)
+            val isPayment = PaymentCallAssist.isPaymentCall(next)
+            val currentPct = currentVoiceVolumePercent(service)
+            mutable.value = CallUiState(
+                callId, phase, display,
                 details.callDirection == Call.Details.DIRECTION_INCOMING || phase == VoicePhase.RINGING,
-                autoAnswered = PaymentCallAssist.answered === next, toneBusy = tone?.isActive == true, accountLabels = accounts.mapIndexed { index, handle ->
+                autoAnswered = PaymentCallAssist.answered === next,
+                toneBusy = tone?.isActive == true,
+                accountLabels = accounts.mapIndexed { index, handle ->
                     val label = runCatching {
                         service?.getSystemService(TelecomManager::class.java)?.getPhoneAccount(handle)?.label
                     }.getOrNull()
                     "Line ${index + 1}" + (label?.let { " · $it" } ?: "")
-                })
+                },
+                paymentCall = isPayment,
+                audioBoosted = isPayment && paymentAudioAppliedForId == callId,
+                volumePercent = currentPct
+            )
+            if (isPayment && phase == VoicePhase.ACTIVE) {
+                applyPaymentAudio(service, callId)
+            }
             audio(service?.callAudioState)
         }
         PaymentCallAssist.update(next, mutable.value.id)
@@ -127,9 +162,143 @@ object InAppCallController {
     }
 
     internal fun audio(audio: CallAudioState?) {
-        if (audio != null && mutable.value.live) mutable.update {
-            it.copy(muted = audio.isMuted, speaker = audio.route == CallAudioState.ROUTE_SPEAKER)
+        if (audio != null && mutable.value.live) {
+            val ui = mutable.value
+            // Keep bank payment calls unmuted unless user explicitly tapped mute.
+            if (ui.paymentCall && ui.phase == VoicePhase.ACTIVE && audio.isMuted && !userManuallyMuted) {
+                runCatching { service?.setMuted(false) }
+            }
+            mutable.update {
+                it.copy(
+                    muted = audio.isMuted,
+                    speaker = audio.route == CallAudioState.ROUTE_SPEAKER,
+                    volumePercent = currentVoiceVolumePercent(service)
+                )
+            }
         }
+    }
+
+    private fun currentVoiceVolumePercent(ctx: Context?): Int {
+        val am = ctx?.getSystemService(AudioManager::class.java) ?: return 0
+        return runCatching {
+            val cur = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+            CallAudioPolicy.volumePercent(cur, max)
+        }.getOrDefault(0)
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    internal fun endpointsAvailable(endpoints: List<CallEndpoint>) {
+        availableEndpoints = endpoints
+        val ui = mutable.value
+        if (ui.live && ui.paymentCall && ui.phase == VoicePhase.ACTIVE && !ui.speaker) {
+            requestSpeakerRoute(service, toSpeaker = true)
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    internal fun endpointChanged(endpoint: CallEndpoint) {
+        if (!mutable.value.live) return
+        val onSpeaker = endpoint.endpointType == CallEndpoint.TYPE_SPEAKER
+        mutable.update {
+            it.copy(
+                speaker = onSpeaker,
+                volumePercent = currentVoiceVolumePercent(service)
+            )
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    internal fun muteChanged(isMuted: Boolean) {
+        if (!mutable.value.live) return
+        val ui = mutable.value
+        if (ui.paymentCall && ui.phase == VoicePhase.ACTIVE && isMuted && !userManuallyMuted) {
+            runCatching { service?.setMuted(false) }
+        }
+        mutable.update {
+            it.copy(
+                muted = isMuted,
+                volumePercent = currentVoiceVolumePercent(service)
+            )
+        }
+    }
+
+    private fun requestSpeakerRoute(owner: PayMeshInCallService?, toSpeaker: Boolean) {
+        if (owner == null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val eps = availableEndpoints.filterIsInstance<CallEndpoint>()
+            val target = if (toSpeaker) {
+                eps.firstOrNull { it.endpointType == CallEndpoint.TYPE_SPEAKER }
+            } else {
+                eps.firstOrNull { it.endpointType == CallEndpoint.TYPE_WIRED_HEADSET }
+                    ?: eps.firstOrNull { it.endpointType == CallEndpoint.TYPE_BLUETOOTH }
+                    ?: eps.firstOrNull { it.endpointType == CallEndpoint.TYPE_EARPIECE }
+            }
+            if (target != null) {
+                runCatching {
+                    owner.requestCallEndpointChange(
+                        target,
+                        owner.mainExecutor,
+                        object : OutcomeReceiver<Void, CallEndpointException> {
+                            override fun onResult(result: Void?) = Unit
+                            override fun onError(error: CallEndpointException) {
+                                runCatching {
+                                    owner.setAudioRoute(
+                                        if (toSpeaker) CallAudioState.ROUTE_SPEAKER
+                                        else CallAudioState.ROUTE_WIRED_OR_EARPIECE
+                                    )
+                                }
+                            }
+                        }
+                    )
+                }
+                return
+            }
+        }
+        runCatching {
+            owner.setAudioRoute(
+                if (toSpeaker) CallAudioState.ROUTE_SPEAKER
+                else CallAudioState.ROUTE_WIRED_OR_EARPIECE
+            )
+        }
+    }
+
+    private fun applyPaymentAudio(owner: PayMeshInCallService?, callId: String) {
+        if (owner == null || paymentAudioAppliedForId == callId) return
+        paymentAudioAppliedForId = callId
+        userManuallyMuted = false
+        runCatching { owner.setMuted(false) }
+        requestSpeakerRoute(owner, toSpeaker = true)
+        val am = owner.getSystemService(AudioManager::class.java)
+        var pct = 0
+        if (am != null) {
+            runCatching {
+                val current = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+                volumeSnapshot.captureIfAbsent(current)
+                val target = CallAudioPolicy.targetVoiceVolume(current, max)
+                if (target > current) {
+                    am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, target, 0)
+                }
+                pct = CallAudioPolicy.volumePercent(
+                    am.getStreamVolume(AudioManager.STREAM_VOICE_CALL),
+                    max
+                )
+            }
+        }
+        mutable.update { it.copy(audioBoosted = true, speaker = true, muted = false, volumePercent = pct) }
+    }
+
+    private fun restorePaymentAudio(ctx: Context?) {
+        val prev = volumeSnapshot.consumeForRestore() ?: return
+        val am = ctx?.getSystemService(AudioManager::class.java) ?: return
+        runCatching { am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, prev, 0) }
+    }
+
+    fun ensureSpeakerAndVolume(id: String) {
+        if (id != state.value.id || selected?.compatState() != Call.STATE_ACTIVE) return
+        paymentAudioAppliedForId = ""
+        applyPaymentAudio(service, id)
     }
 
     fun act(token: String?, action: String?) {
@@ -152,13 +321,15 @@ object InAppCallController {
     }
 
     fun mute(id: String) {
-        if (id == state.value.id && selected?.compatState() == Call.STATE_ACTIVE)
-            service?.setMuted(!state.value.muted)
+        if (id == state.value.id && selected?.compatState() == Call.STATE_ACTIVE) {
+            val nextMuted = !state.value.muted
+            userManuallyMuted = nextMuted
+            service?.setMuted(nextMuted)
+        }
     }
     fun speaker(id: String) {
         if (id != state.value.id || selected?.compatState() != Call.STATE_ACTIVE) return
-        service?.setAudioRoute(if (state.value.speaker) CallAudioState.ROUTE_WIRED_OR_EARPIECE
-            else CallAudioState.ROUTE_SPEAKER)
+        requestSpeakerRoute(service, toSpeaker = !state.value.speaker)
     }
 
     // Do not queue key presses. Only the call and duration survive the suspension.
@@ -175,7 +346,7 @@ object InAppCallController {
             try {
                 try { delay(duration.value.millis) }
                 finally { runCatching { call.stopDtmfTone() } }
-                delay(if (duration.value == ToneDuration.LONG) 120L else 90L)
+                delay(140L)
             } finally {
                 lock.unlock()
                 mutable.update { it.copy(toneBusy = false) }

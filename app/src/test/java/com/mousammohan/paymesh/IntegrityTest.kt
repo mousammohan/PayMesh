@@ -10,14 +10,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class IntegrityTest {
-    private val payment = PaymentIntent(payee = "shop@bank", amount = Money(12300), channel = HandoffChannel.USSD_99)
+    private val payment = PaymentIntent(payee = "shop@bank", amount = Money(12300), channel = HandoffChannel.IVR_123PAY)
     private val waiting = payment.handedOff()
     private val time = waiting.updatedAtMillis
     private val body = "Rs 123 debited to shop@bank. UTR 612345678901"
 
     @Test fun onlyConfiguredServicesAllowDirectCalls() {
         Rails.IVR_NUMBERS.forEach { assertTrue(Rails.canCallService(it)) }
-        listOf("9876543210", "*99#", "112", Rails.IVR_NUMBERS.first() + ",123").forEach {
+        listOf("9876543210", "*123#", "112", Rails.IVR_NUMBERS.first() + ",123").forEach {
             assertFalse(Rails.canCallService(it))
         }
     }
@@ -32,7 +32,7 @@ class IntegrityTest {
         assertNull(PaymentRules.prepare(payment, listOf(waiting)))
         assertNull(PaymentRules.prepare(payment.copy(amount=Money(500001)), emptyList()))
         assertNull(PaymentRules.prepare(payment.copy(payee="*21#"), emptyList()))
-        val second = PaymentRules.prepare(payment.copy(id="2"),listOf(payment.cancelled()))!!
+        val second = PaymentRules.prepare(payment.copy(id="2", payee="9876543210"),listOf(payment.cancelled()))!!
         assertNotEquals(payment.reference,second.reference)
     }
     @Test fun context() {
@@ -99,10 +99,9 @@ class IntegrityTest {
             assertThrows(IOException::class.java) { IntentCodec.decodeSettings(bad) }
     }
     @Test fun changingRouteResetsTests() {
-        val prefs = AppSettings(ussdTested=true,ivrTested=true)
+        val prefs = AppSettings(ivrTested=true)
         assertFalse(prefs.copy(primarySimSlot=1).afterChange(prefs).ivrTested)
-        assertFalse(prefs.copy(ussdCode="*99*22#").afterChange(prefs).ussdTested)
-        assertTrue(prefs.copy(ussdCode="*99*22#").afterChange(prefs).ivrTested)
+        assertFalse(prefs.copy(ivrNumber=Rails.IVR_NUMBERS[1]).afterChange(prefs).ivrTested)
     }
     @Test fun paddedFrames() {
         val frame = ByteBuffer.wrap(byteArrayOf(0,0,1,0,2,0,0,0,3,0,4,0))

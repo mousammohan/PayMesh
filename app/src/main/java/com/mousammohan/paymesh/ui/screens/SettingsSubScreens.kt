@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,8 @@ fun BankSimSettingsScreen(
     inApp: Boolean = false, cadence: ToneDuration = ToneDuration.STANDARD,
     onTone: (ToneDuration) -> Unit = {}, enable: () -> Unit = {},
     autoAnswerEnabled: Boolean = false, autoFillEnabled: Boolean = false,
-    onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {}
+    onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {},
+    onOpenAppInfo: () -> Unit = {}
 ) {
     SettingsSubScaffold(title = "Bank & network", onBackClick = onBackClick, modifier = modifier) {
         DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
@@ -82,7 +84,12 @@ fun BankSimSettingsScreen(
                 Text(if (inApp) "Active" else "System Phone", color = AmberPeach)
                 Text("Making PayMesh your default phone app changes how you handle all calls. You can switch back in Android Settings.",
                     style = MaterialTheme.typography.bodySmall)
-                if (!inApp) OutlinedButton(onClick = enable) { Text("Enable In-App Call Mode") }
+                if (!inApp) {
+                    OutlinedButton(onClick = enable) { Text("Enable In-App Call Mode") }
+                    TextButton(onClick = onOpenAppInfo) {
+                        Text("Blocked on sideload? Unlock in App Info")
+                    }
+                }
                 else {
                     ToggleLine(Icons.Filled.Info, "Auto-answer incoming call",
                         "After a short payment call, any caller on that line could hear you. One attempt within 90 seconds while this app is open and unlocked. Caller ID is unverified.",
@@ -198,9 +205,12 @@ fun SecurityPrivacyScreen(
                     Text("₹${state.settings.offlineTxnLimitRupees}", style = MaterialTheme.typography.titleMedium.copy(fontFamily = PlusJakartaSans, color = AmberPeach))
                 }
                 Slider(
-                    value = state.settings.offlineTxnLimitRupees.toFloat(),
-                    onValueChange = { onOfflineLimitChanged(((it / 500f).roundToLong() * 500L).coerceIn(500L, 5000L)) },
-                    valueRange = 500f..5000f,
+                    value = state.settings.offlineTxnLimitRupees.coerceIn(500L, 4999L).toFloat(),
+                    onValueChange = {
+                        val snapped = ((it / 500f).roundToLong() * 500L).coerceIn(500L, 4999L)
+                        onOfflineLimitChanged(if (it >= 4750f) 4999L else snapped)
+                    },
+                    valueRange = 500f..4999f,
                     colors = SliderDefaults.colors(
                         thumbColor = AmberPeach,
                         activeTrackColor = AmberPeach,
@@ -250,7 +260,13 @@ fun HelpAboutScreen(
                 HorizontalDivider(color = HairlineBorder)
                 FaqItem("Does PayMesh store my UPI PIN?", "Never. You only enter your UPI PIN when your bank asks directly during confirmation.")
                 HorizontalDivider(color = HairlineBorder)
-                FaqItem("How do bank calls work?", "PayMesh starts a voice call after you confirm. Use Phone for bank prompts. Never give your PIN to a caller or approve unexpected requests.")
+                FaqItem("How do bank calls work?", "PayMesh starts a 123PAY voice call after you confirm, keeps the screen on Processing, turns speaker ON (≥70% volume), and sends menu/mobile/amount via DTMF. Tap \"Bank is asking for UPI PIN\" only when the bank prompts you. Never give your PIN to a caller.")
+                HorizontalDivider(color = HairlineBorder)
+                FaqItem("App not installed / package conflict when updating?", "If Android reports a signature conflict, the new APK was signed with a different key than your installed app. Do not blindly uninstall if you need local history. Note: Voice (com.mousammohan.paymesh) and No-SMS (com.mousammohan.paymesh.nosms) are separate packages.")
+                HorizontalDivider(color = HairlineBorder)
+                FaqItem("Android blocks Default Phone App on sideloaded APK?", "Open App Info → tap ⋮ (top right) → Allow restricted settings → confirm lock screen → return and open Default Apps → Phone app → PayMesh.")
+                HorizontalDivider(color = HairlineBorder)
+                FaqItem("Why is there no automatic Success/Failed?", "Android does not allow apps to hear bank call audio, and PayMesh does not auto-read SMS. Always verify the bank announcement or your bank statement before paying again.")
             }
         }
     }

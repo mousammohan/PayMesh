@@ -9,16 +9,14 @@ data class AppSettings(
     val bankName: String = "",
     val carrier: String = "",
     val maskAmount: Boolean = false,
-    val paymentLimit: Int = 5000,
+    val paymentLimit: Int = 4999,
     val readUntil: String = "0",
     val primarySimSlot: Int = -1,
     val secondarySimSlot: Int = -1,
     val dualSimEnabled: Boolean = false,
-    val ussdTested: Boolean = false,
     val ivrTested: Boolean = false,
     val setupSkipped: Boolean = false,
     val ivrNumber: String = "08045163666",
-    val ussdCode: String = "*99#",
     val smsGatewayNumber: String = "",
     val reduceMotion: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
@@ -33,7 +31,6 @@ data class AppSettings(
     fun afterChange(old: AppSettings): AppSettings {
         val simChanged = carrier != old.carrier || primarySimSlot != old.primarySimSlot || bankName != old.bankName ||
             secondarySimSlot != old.secondarySimSlot || dualSimEnabled != old.dualSimEnabled
-        return copy(ussdTested = ussdTested && !simChanged && ussdCode == old.ussdCode,
-            ivrTested = ivrTested && !simChanged && ivrNumber == old.ivrNumber)
+        return copy(ivrTested = ivrTested && !simChanged && ivrNumber == old.ivrNumber)
     }
 }

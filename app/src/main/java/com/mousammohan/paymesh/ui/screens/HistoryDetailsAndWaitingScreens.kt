@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.data.model.TransactionEntity
 import com.mousammohan.paymesh.data.model.TransactionStatus
 import com.mousammohan.paymesh.data.model.formatSignedInr
@@ -81,7 +82,10 @@ fun TransactionDetailsScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     matching: Boolean = false,
-    stopMatching: () -> Unit = {}
+    stopMatching: () -> Unit = {},
+    onBankSaidSuccess: ((TransactionEntity) -> Unit)? = null,
+    onBankSaidFailed: ((TransactionEntity) -> Unit)? = null,
+    onLowBalance: ((TransactionEntity) -> Unit)? = null
 ) {
     if (transaction == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -199,6 +203,54 @@ fun TransactionDetailsScreen(
                                 text = "Do not pay again while waiting for bank confirmation.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = AmberPeach)
                             )
+                        }
+                    }
+                    if (onBankSaidSuccess != null && onBankSaidFailed != null) {
+                        DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "BANK CALL OUTCOME",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach, letterSpacing = 0.9.sp)
+                                )
+                                Text(
+                                    "Did the bank confirm this payment on the call?",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { onBankSaidSuccess(transaction) },
+                                        modifier = Modifier.weight(1f).height(46.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = AmberPeach, contentColor = TextOnAmber)
+                                    ) {
+                                        Text("SUCCESS", style = MaterialTheme.typography.labelMedium.copy(color = TextOnAmber, fontWeight = FontWeight.Bold))
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onBankSaidFailed(transaction) },
+                                        modifier = Modifier.weight(1f).height(46.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, ErrorCoral.copy(alpha = 0.55f))
+                                    ) {
+                                        Text("FAILED", style = MaterialTheme.typography.labelMedium.copy(color = ErrorCoral, fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                                if (onLowBalance != null) {
+                                    OutlinedButton(
+                                        onClick = { onLowBalance(transaction) },
+                                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.45f))
+                                    ) {
+                                        Text("INSUFFICIENT BALANCE", style = MaterialTheme.typography.labelMedium.copy(color = AmberPeach, fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                                Text(
+                                    "Self-reported entries stay marked unverified until you check your bank statement.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted
+                                )
+                            }
                         }
                     }
                     Button(
@@ -376,7 +428,7 @@ private fun TxnDetailRow(label: String, value: String, valueColor: Color = TextP
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, letterSpacing = 0.8.sp))
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,

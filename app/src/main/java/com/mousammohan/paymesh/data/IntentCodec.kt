@@ -83,15 +83,15 @@ object IntentCodec {
         receivedSmsMatch = o.opt("receivedSmsMatch") == true,
     )
     private inline fun <reified T : Enum<T>> enumOr(name: String, fallback: T): T =
-        if (name.isEmpty()) fallback else enumValueOf<T>(name)
+        enumValues<T>().firstOrNull { it.name == name } ?: fallback
 
     fun encodeSettings(s: AppSettings): String = JSONObject().apply {
         put("schema", SCHEMA_VERSION)
         put("onboarding", s.onboardingDone); put("disclaimer", s.disclaimerAccepted)
         put("bank", s.bankName); put("sim1", s.primarySimSlot); put("sim2", s.secondarySimSlot)
         put("carrier", s.carrier); put("masked", s.maskAmount); put("limit", s.paymentLimit); put("readUntil", s.readUntil)
-        put("dualSim", s.dualSimEnabled); put("ussdTested", s.ussdTested); put("ivrTested", s.ivrTested)
-        put("skipped", s.setupSkipped); put("ivrNumber", s.ivrNumber); put("ussdCode", s.ussdCode); put("gateway", s.smsGatewayNumber)
+        put("dualSim", s.dualSimEnabled); put("ivrTested", s.ivrTested)
+        put("skipped", s.setupSkipped); put("ivrNumber", s.ivrNumber); put("gateway", s.smsGatewayNumber)
         put("theme", s.themeMode.name); put("accent", s.accent.name); put("dynamic", s.dynamicColour)
         put("overlay", s.overlayGuideEnabled); put("lowerVolume", s.lowerCallVolume)
         put("vibrate", s.vibrateOnResult); put("installOptIn", s.installCountOptIn)
@@ -111,12 +111,11 @@ object IntentCodec {
             onboardingDone = o.optBoolean("onboarding"), disclaimerAccepted = o.optBoolean("disclaimer"),
             bankName = o.optString("bank"), primarySimSlot = o.optInt("sim1", -1),
             carrier = o.optString("carrier"), maskAmount = o.optBoolean("masked"),
-            paymentLimit = o.optInt("limit", 5000).coerceIn(500, 5000), readUntil = o.optString("readUntil","0"),
+            paymentLimit = o.optInt("limit", 4999).coerceIn(500, 4999), readUntil = o.optString("readUntil","0"),
             secondarySimSlot = o.optInt("sim2", -1), dualSimEnabled = o.optBoolean("dualSim"),
-            ussdTested = o.optBoolean("ussdTested"), ivrTested = o.optBoolean("ivrTested"),
+            ivrTested = o.optBoolean("ivrTested"),
             setupSkipped = o.optBoolean("skipped"),
             ivrNumber = o.optString("ivrNumber", "08045163666").ifBlank { "08045163666" },
-            ussdCode = o.optString("ussdCode", "*99#").ifBlank { "*99#" },
             smsGatewayNumber = o.optString("gateway"),
             themeMode = if (!o.has("reduceMotion") && !o.optBoolean("onboarding") && o.optString("theme") == "SYSTEM")
                 ThemeMode.DARK else enumOr(o.optString("theme"), ThemeMode.DARK),
@@ -125,7 +124,6 @@ object IntentCodec {
             lowerCallVolume = o.optBoolean("lowerVolume"), vibrateOnResult = o.optBoolean("vibrate", true),
             installCountOptIn = o.optBoolean("installOptIn"), launchCount = o.optInt("launches"),
         ).also {
-                require(it.ussdCode in com.mousammohan.paymesh.domain.Rails.USSD_LANGUAGES.values)
                 require(it.ivrNumber in com.mousammohan.paymesh.domain.Rails.IVR_NUMBERS)
             }
         }

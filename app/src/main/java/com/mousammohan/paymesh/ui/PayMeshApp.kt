@@ -40,6 +40,13 @@ fun PayMeshApp(openIntentId: String?, shared: String?, consumeNotification: () -
     var retry by remember { mutableIntStateOf(0) }
     var storageFailed by remember { mutableStateOf(false) }
 
+    // Step 1: Splash — logo only on #050403 (no border, no box, no frame, no extra text).
+    var splashHoldDone by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(500L)
+        splashHoldDone = true
+    }
+
     // Read the store before starting either collector. A failed read must not
     // launch a second failing coroutine or overwrite encrypted payment data.
     LaunchedEffect(retry) {
@@ -56,15 +63,26 @@ fun PayMeshApp(openIntentId: String?, shared: String?, consumeNotification: () -
     }
 
     val loaded = initial
-    if (loaded == null) {
+    if (loaded == null || (!splashHoldDone && !storageFailed)) {
         PayMeshTheme {
-            androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
-                    Text("PayMesh", style = MaterialTheme.typography.headlineMedium)
+            androidx.compose.material3.Surface(
+                Modifier.fillMaxSize(),
+                color = com.mousammohan.paymesh.ui.theme.ObsidianBg
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (storageFailed) {
-                        Text("Cannot open local payment data. Check free space and try again. " +
-                            "Do not clear app data or repeat a payment without checking your bank.")
-                        Button(onClick = { retry++ }) { Text("Try again") }
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+                        ) {
+                            PayMeshLogoMark(size = 72.dp)
+                            Text("Cannot open local payment data. Check free space and try again. " +
+                                "Do not clear app data or repeat a payment without checking your bank.")
+                            Button(onClick = { retry++ }) { Text("Try again") }
+                        }
+                    } else {
+                        PayMeshLogoMark(size = 88.dp)
                     }
                 }
             }
@@ -130,21 +148,34 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         matchingId = try { if (voice) repo.smsWindowIntentId() else null } catch (_: IOException) { null }
     }
     var inApp by remember { mutableStateOf(DialerRoleHelper.isInAppDialerReady(context)) }
+    var hasCallPhone by remember { mutableStateOf(context.checkSelfPermission(CALL_PHONE) == PackageManager.PERMISSION_GRANTED) }
+    var hasPhoneState by remember { mutableStateOf(context.checkSelfPermission(READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) }
+    fun recheckAllPermissions() {
+        inApp = DialerRoleHelper.isInAppDialerReady(context)
+        hasCallPhone = context.checkSelfPermission(CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        hasPhoneState = context.checkSelfPermission(READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+    }
+    val allRequiredReady = inApp && hasCallPhone && hasPhoneState
     val callUi by InAppCallController.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { InAppCallController.loadPreferences(context) }
     val autoAnswer by InAppCallController.autoAnswer.collectAsStateWithLifecycle()
     val autoFill by InAppCallController.autoFill.collectAsStateWithLifecycle()
+    val disclosureAccepted by InAppCallController.disclosureAccepted.collectAsStateWithLifecycle()
+    var showDisclosure by remember { mutableStateOf(false) }
     val assist by PaymentCallAssist.state.collectAsStateWithLifecycle()
     val cadence by InAppCallController.cadence.collectAsStateWithLifecycle()
     val controls = callUi.takeIf { inApp && it.live }
     val roleAvailable = remember(context) { DialerRoleHelper.buildRoleRequestIntent(context) != null }
-    // Activity-scoped choice survives rotation without persisting an opt-out across launches.
-    var choiceMade by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(inApp) }
     val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) error = "Incoming call alerts may be hidden. Allow PayMesh notifications in Android Settings."
     }
+    var roleHelp by remember { mutableStateOf(false) }
+    val gateCallPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        recheckAllPermissions()
+    }
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        inApp = DialerRoleHelper.isInAppDialerReady(context)
+        recheckAllPermissions()
+        if (!inApp) roleHelp = true
         if (inApp && android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             alerts.launch(POST_NOTIFICATIONS)
@@ -156,21 +187,34 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         else try {
             roleRequest.launch(intent)
         } catch (_: android.content.ActivityNotFoundException) {
-            error = "Android could not open the phone app chooser. Your current phone app is unchanged."
+            roleHelp = true
         }
     }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME)
-                inApp = DialerRoleHelper.isInAppDialerReady(context)
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) recheckAllPermissions()
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+    // Keep screen awake + secure while on active payment call / Processing screen (route 16).
+    DisposableEffect(route) {
+        val window = (context as? android.app.Activity)?.window
+        if (route == 16 && window != null) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (route == 16 && window != null) {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+    }
     DisposableEffect(route, inApp) {
         PayMeshInCallService.embedded = inApp && (route == 8 || route == 16)
-        PaymentCallAssist.paymentVisible = inApp && route == 16
+        PaymentCallAssist.paymentVisible = inApp && (route == 16 || route == 27)
         onDispose {
             PaymentCallAssist.paymentVisible = false
             PayMeshInCallService.embedded = false
@@ -181,6 +225,21 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     var checking by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(PaymentCallProgress.STARTING) }
+    var sawLiveCallOnRoute16 by remember { mutableStateOf(false) }
+    LaunchedEffect(route) {
+        if (route != 16) sawLiveCallOnRoute16 = false
+    }
+    // Prevent stuck Processing: once our in-app call disconnects and no callback window
+    // is armed, move honestly to WAITING so user can report/verify the bank outcome.
+    LaunchedEffect(route, inApp, callUi.phase, assist.waiting) {
+        if (route != 16 || !inApp) return@LaunchedEffect
+        if (callUi.live) {
+            sawLiveCallOnRoute16 = true
+            if (progress == PaymentCallProgress.STARTING) progress = PaymentCallProgress.ON_CALL
+        } else if (sawLiveCallOnRoute16 && !assist.waiting && callUi.phase == VoicePhase.DISCONNECTED) {
+            progress = PaymentCallProgress.WAITING
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf("") }
     var contacts by remember { mutableStateOf(emptyList<ContactEntity>()) }
@@ -220,7 +279,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     fun finishSetup() = runTask {
         repo.updateSettings { it.copy(onboardingDone = true, disclaimerAccepted = true,
-            setupSkipped = !it.ussdTested && !it.ivrTested) }
+            setupSkipped = !it.ivrTested) }
         root()
     }
     fun loadContacts() = runTask {
@@ -289,8 +348,13 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     fun send() {
         if (busy) return
-        val scan = draft.source == PaySource.QR
-        if (!ready || !(if (scan) prefs.ussdTested else prefs.ivrTested)) {
+        // Step 2: Mandatory non-dismissible permission gate — no bypass allowed.
+        recheckAllPermissions()
+        if (!allRequiredReady || !disclosureAccepted) {
+            showDisclosure = true
+            return
+        }
+        if (!ready || !prefs.ivrTested) {
             error = "Finish setup for this payment method before starting a bank session."
             go(if (ready) 7 else 6)
             return
@@ -313,7 +377,8 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
             root(27)
             return
         }
-        val matchSms = voice && optIn && granted(RECEIVE_SMS)
+        // Step 11: No auto SMS read — confirmation comes from bank call announcement or manual SMS paste/share.
+        val matchSms = false
         request(READ_PHONE_STATE, CALL_PHONE) {
             if (shared != null || route !in listOf(15, 20) || busy) return@request
             busy = true
@@ -373,6 +438,20 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     val limit = minOf(prefs.paymentLimit.toLong(), Rails.IVR_APP_CAP_RUPEES)
     fun paste(t: TransactionEntity) { activeId = t.localId; modal = "paste" }
+    fun markBankCallOutcome(id: String, succeeded: Boolean, reason: String = "Bank reported failure on call") = runTask {
+        val saved = repo.finish(id) { row ->
+            if (succeeded) row.copy(
+                status = PaymentStatus.CONFIRMED,
+                manuallyConfirmed = true,
+                confirmationExcerpt = "Reported paid on bank call",
+                updatedAtMillis = System.currentTimeMillis()
+            ) else row.failed(reason)
+        }
+        if (saved != null) {
+            activeId = id
+            root(26)
+        }
+    }
     val toBank = { go(23) }
     val toHistory = { root(25) }
     val scanQr = { start(13) }
@@ -390,16 +469,16 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             1 -> OnboardingScreen(state, { _, _ -> go(6) })
                             6 -> SetupBankCarrierScreen(bank, carrier, { carrier = it },
                                 { name, _, _, network -> bankPicked(name, network) }, { go(22) }, ::back)
-                            7 -> SetupPaymentsScreen(bank, carrier, prefs.ussdTested, prefs.ivrTested,
+                            7 -> SetupPaymentsScreen(bank, carrier, prefs.ivrTested, prefs.ivrTested,
                                 { setup(true) }, { setup(false) },
-                                { if (prefs.ussdTested || prefs.ivrTested) finishSetup() else setup(true) },
+                                { if (prefs.ivrTested) finishSetup() else setup(true) },
                                 ::finishSetup, ::back)
                             8 -> SetupCallingFullScreenPopup(bank, carrier,
                                 if (setupScan) "Scan and pay" else "Pay a contact", phase,
                                 { modal = if (phase == 2) "ready" else "locked" }, ::back, callState = controls)
                             9 -> HomeScreen(state, { go(6) }, toBank, scanQr, toPhone, toBank, { go(10) },
                                 toHistory, { go(if (state.waitingTransactions.isEmpty()) 12 else 27) },
-                                toHistory, ::details, { go(28) })
+                                toHistory, ::details, { go(28) }, onHelpClick = { go(32) })
                             10 -> MiniStatementScreen(bank, state.transactions, state.weeklySummary.totalPaise,
                                 state.weeklySummary, ::details, toHistory, ::back)
                             11 -> NotificationsScreen(state.notifications,
@@ -414,26 +493,51 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                     qr = qr, origin = origin)
                                 go(14)
                             }, ::back)
-                            14 -> AfterScanScreen(draft, bank, limit, ::review, ::back)
+                            14 -> AfterScanScreen(draft, bank, limit, ::review, ::back, onCheckBalanceClick = toBank)
                             15, 20 -> ConfirmPaymentScreen(draft, bank, state.settings.confirmationMode, { go(6) },
-                                "Bank call · " + prefs.ivrNumber, {
-                                    if (voice) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Checkbox(checked = optIn && granted(RECEIVE_SMS), onCheckedChange = { enabled ->
-                                                if (!enabled) optIn = false
-                                                else request(RECEIVE_SMS) { if (route == 15 || route == 20) optIn = true }
-                                            })
-                                            Text("Match incoming bank SMS for this payment")
+                                "123PAY Bank call · " + prefs.ivrNumber, {
+                                    val airplaneOn = runCatching {
+                                        android.provider.Settings.Global.getInt(
+                                            context.contentResolver,
+                                            android.provider.Settings.Global.AIRPLANE_MODE_ON, 0
+                                        ) != 0
+                                    }.getOrDefault(false)
+                                    val sims = remember(hasPhoneState) { SimInfo.activeSims(context) }
+                                    if (airplaneOn || sims.isEmpty()) {
+                                        Text(
+                                            if (airplaneOn) "Airplane mode is ON. Turn it off — 123PAY needs mobile signal (no internet needed)."
+                                            else "No active SIM detected. Insert/enable your bank-registered SIM before calling.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = com.mousammohan.paymesh.ui.theme.ErrorCoral
+                                        )
+                                    } else {
+                                        SimInfo.warnings(sims, prefs.primarySimSlot).forEach { w ->
+                                            Text(w, style = MaterialTheme.typography.bodySmall, color = com.mousammohan.paymesh.ui.theme.AmberPeach)
                                         }
-                                        Text("Optional · Android can deliver all incoming texts. PayMesh checks new bank texts locally for up to 10½ minutes. No inbox access or raw SMS storage. A match is unverified.",
-                                            style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (draft.qr?.isDynamic == true) Text("Check with the merchant before making a separate mobile transfer.")
-                                    if (inApp && autoAnswer) Text("Auto-answer is ON. After a short call, any caller on the same line could hear you within 90 seconds. Caller ID is unverified.")
-                                    if (inApp && autoFill) Text("Continue calls the service and sends 1, mobile and amount on a timer. Verify the prompts and stop if they differ. Call charges may apply.")
-                                    else Text("Continue calls the bank. Enter the number and amount on the call keypad when asked. Call charges may apply.",
-                                        style = MaterialTheme.typography.bodySmall)
-                                }, ::send, ::back)
+                                    Text(
+                                        "Small amount warning: test with ₹1–₹10 first. Max cap: ₹4,999. No internet needed.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = com.mousammohan.paymesh.ui.theme.AmberPeachBright
+                                    )
+                                    if (draft.qr?.isDynamic == true) Text("Dynamic QR: check with the merchant before making a separate mobile transfer.", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        "No auto SMS read. After the call, PayMesh keeps the record on Waiting until you confirm what the bank announced or paste/share your bank SMS manually.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = com.mousammohan.paymesh.ui.theme.TextSecondary
+                                    )
+                                    if (inApp && autoAnswer) Text(
+                                        "Auto-answer ON: single-use 90s callback window (caller ID unverified).",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    if (inApp && autoFill) Text(
+                                        "Auto-DTMF ON: sends menu (1), mobile & amount, then stops before confirmation/PIN. Speaker ON, vol ≥ 70%. Call charges may apply.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    ) else Text(
+                                        "Continue calls the bank. Enter number and amount on the call keypad when asked. Call charges may apply.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }, ::send, ::back, onCheckBalanceClick = toBank)
                             16 -> PayingPopupScreen(
                                 when {
                                     checking -> "Verifying local record"
@@ -468,8 +572,12 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                         PaymentCallProgress.PIN_HELP -> PaymentCallProgress.ON_CALL
                                         else -> progress
                                     }
-                                }, callState = controls, onContinueWaiting = { PaymentCallAssist.reset(); root(27) },
-                                waitingForCall = assist.waiting, cancelAnswer = { PaymentCallAssist.reset() })
+                                }, callState = controls, onContinueWaiting = { root(27) },
+                                waitingForCall = assist.waiting, cancelAnswer = { PaymentCallAssist.reset() },
+                                onBankSaidSuccess = { activeId?.let { id -> markBankCallOutcome(id, true) } },
+                                onBankSaidFailed = { activeId?.let { id -> markBankCallOutcome(id, false) } },
+                                onLowBalance = { activeId?.let { id -> markBankCallOutcome(id, false, "Insufficient balance (reported on bank call)") } },
+                                onKeepWaiting = { root(27) })
                             17 -> if (txn?.status == TransactionStatus.PAID)
                                 PaymentSuccessScreen(txn, home, { root(26) })
                             18 -> PayPhoneNumberScreen(draft, bank, limit, { manual = true; go(13) }, ::selectContact, ::review, ::back)
@@ -495,7 +603,10 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 onTransactionClick = ::details, onRetryWaitingClick = ::details)
                             26 -> TransactionDetailsScreen(txn, shareGuide, ::paste, toBank, ::back,
                                 matching = matchingId != null && matchingId == activeId && granted(RECEIVE_SMS),
-                                stopMatching = { activeId?.let { id -> runTask { repo.stopMatching(id); matchingId = null } } })
+                                stopMatching = { activeId?.let { id -> runTask { repo.stopMatching(id); matchingId = null } } },
+                                onBankSaidSuccess = { t -> markBankCallOutcome(t.localId, true) },
+                                onBankSaidFailed = { t -> markBankCallOutcome(t.localId, false) },
+                                onLowBalance = { t -> markBankCallOutcome(t.localId, false, "Insufficient balance (reported on bank call)") })
                             27 -> PaymentWaitingScreen(state.waitingTransactions, shareGuide, ::paste,
                                 ::details, toBank, ::back)
                             28 -> SettingsScreen(state, { picker.launch("image/*") }, { go(29) }, { go(30) },
@@ -505,7 +616,8 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 autoAnswerEnabled = autoAnswer, autoFillEnabled = autoFill,
                                 onAutoAnswerChanged = { InAppCallController.setAutoAnswer(context, it) },
                                 onAutoFillChanged = { InAppCallController.setAutoFill(context, it) },
-                                enable = ::requestPhoneRole)
+                                enable = ::requestPhoneRole,
+                                onOpenAppInfo = { roleHelp = true })
                             30 -> LanguageAlertsScreen(state, { modal = "share" }, ::back)
                             31 -> SecurityPrivacyScreen(state, { value -> update { it.copy(maskAmount = value) } },
                                 { value -> update { it.copy(paymentLimit = value.toInt()) } },
@@ -522,28 +634,116 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                 }
             }
             val body = shared ?: text
-            if (error != null) {
-                AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },
-                    confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } })
-            } else if (!choiceMade && roleAvailable && !inApp && !callUi.live) {
+            if (roleHelp && !inApp) {
                 AlertDialog(
                     onDismissRequest = {},
                     properties = androidx.compose.ui.window.DialogProperties(
                         dismissOnBackPress = false, dismissOnClickOutside = false
                     ),
-                    modifier = Modifier.testTag("startup_phone_choice"),
-                    title = { Text("Use PayMesh as your phone app?") },
+                    title = { Text("Unlock Default Phone Access") },
                     text = {
-                        Text("PayMesh will handle all incoming and outgoing calls, including personal calls. You can switch back in Android Settings at any time.")
+                        Text(
+                            "Android restricts Default Phone access for sideloaded APKs.\n\n" +
+                                "1. Tap Open App Info\n" +
+                                "2. Tap ⋮ top right → Allow restricted settings\n" +
+                                "3. Confirm PIN / fingerprint\n" +
+                                "4. Open Default Apps → Phone app → PayMesh\n" +
+                                "5. Return and tap Check again"
+                        )
                     },
                     confirmButton = {
                         Button(onClick = {
-                            choiceMade = true
-                            requestPhoneRole()
-                        }) { Text("Set PayMesh as default") }
+                            runCatching { context.startActivity(DialerRoleHelper.buildAppInfoIntent(context)) }
+                        }) { Text("Open App Info") }
                     },
                     dismissButton = {
-                        TextButton(onClick = { choiceMade = true }) { Text("Keep current phone app") }
+                        Row {
+                            TextButton(onClick = {
+                                runCatching { context.startActivity(DialerRoleHelper.buildDefaultAppsIntent(context)) }
+                            }) { Text("Default Apps") }
+                            TextButton(onClick = {
+                                recheckAllPermissions()
+                                if (inApp) roleHelp = false
+                            }) { Text("Check again") }
+                        }
+                    }
+                )
+            } else if (error != null) {
+                AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },
+                    confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } })
+            } else if (!allRequiredReady || !disclosureAccepted || showDisclosure) {
+                // Step 2: Non-dismissible permission gate. Continue stays blocked until ALL done.
+                val callPermsOk = hasCallPhone && hasPhoneState
+                AlertDialog(
+                    onDismissRequest = {},
+                    properties = androidx.compose.ui.window.DialogProperties(
+                        dismissOnBackPress = false, dismissOnClickOutside = false
+                    ),
+                    modifier = Modifier.testTag("dialer_disclosure"),
+                    title = { Text("Required permissions") },
+                    text = {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                "PayMesh places 123PAY bank calls directly inside the app with no internet permission. Grant all items below to continue.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                (if (callPermsOk) "✓ " else "○ ") + "Call permissions (Phone & Call state)",
+                                color = if (callPermsOk) com.mousammohan.paymesh.ui.theme.MintReady
+                                else com.mousammohan.paymesh.ui.theme.AmberPeach
+                            )
+                            if (!callPermsOk) {
+                                OutlinedButton(
+                                    onClick = { gateCallPerms.launch(arrayOf(CALL_PHONE, READ_PHONE_STATE)) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Allow call permissions") }
+                            }
+                            Text(
+                                (if (inApp) "✓ " else "○ ") + "Default Phone app (inbuilt dialer)",
+                                color = if (inApp) com.mousammohan.paymesh.ui.theme.MintReady
+                                else com.mousammohan.paymesh.ui.theme.AmberPeach
+                            )
+                            if (!inApp) {
+                                OutlinedButton(
+                                    onClick = { requestPhoneRole() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Set PayMesh as default Phone app") }
+                                Text(
+                                    "Sideloaded APK? If Android blocks it: Open App Info → ⋮ → Allow restricted settings → confirm lock screen → Open Default Apps → Phone app → PayMesh.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = com.mousammohan.paymesh.ui.theme.TextSecondary
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(DialerRoleHelper.buildAppInfoIntent(context)) }
+                                }) { Text("Open App Info") }
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(DialerRoleHelper.buildDefaultAppsIntent(context)) }
+                                }) { Text("Open Default Apps") }
+                            }
+                            Text(
+                                "Auto-answer (90s single-use window, caller ID unverified), auto-DTMF (menu/mobile/amount only, stops before PIN), speaker ON (≥70% vol, restored after). No auto SMS read. PIN digits go only to the bank call.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = com.mousammohan.paymesh.ui.theme.TextSecondary
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            enabled = allRequiredReady,
+                            onClick = {
+                                InAppCallController.acceptDisclosure(context)
+                                showDisclosure = false
+                            },
+                            modifier = Modifier.testTag("permission_gate_continue")
+                        ) { Text("Continue") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { recheckAllPermissions() }) { Text("Check again") }
                     }
                 )
             } else if (body != null) {
@@ -580,8 +780,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             "ready" -> if (phase == 2) {
                                 stopWatch()
                                 runTask {
-                                    repo.updateSettings { it.copy(ussdTested = it.ussdTested || setupScan,
-                                        ivrTested = it.ivrTested || !setupScan, setupSkipped = false) }
+                                    repo.updateSettings { it.copy(ivrTested = true, setupSkipped = false) }
                                     back()
                                 }
                             }

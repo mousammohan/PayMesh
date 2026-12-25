@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original mesh-nodes mark: three nodes joined, one route through. -->
+<!-- PayMesh 6-node hex mesh mark (no border, no box, no frame) matching paymeshui icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#E58A50" android:strokeWidth="5"
+    <!-- Outer hex triangle webbing -->
+    <path android:strokeColor="#F7944A" android:strokeWidth="4.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,24 L42,41 M54,24 L66,41 M30,41 L42,41 M78,41 L66,41 M54,84 L42,67 M54,84 L66,67 M30,67 L42,67 M78,67 L66,67 M30,41 L30,67 M78,41 L78,67" />
+    <!-- 6 spokes from center hub -->
+    <path android:strokeColor="#F7944A" android:strokeWidth="4.8"
         android:strokeLineCap="round"
-        android:pathData="M30,68 L54,38 L78,68 M54,38 L54,80 M30,68 L78,68" />
-    <path android:fillColor="#E58A50"
-        android:pathData="M30,58 a10,10 0 1,0 0.1,0 z" />
-    <path android:fillColor="#E58A50"
-        android:pathData="M54,28 a10,10 0 1,0 0.1,0 z" />
-    <path android:fillColor="#F5B88C"
-        android:pathData="M78,58 a10,10 0 1,0 0.1,0 z" />
-    <path android:fillColor="#E58A50"
-        android:pathData="M54,72 a8,8 0 1,0 0.1,0 z" />
+        android:pathData="M54,54 L54,24 M54,54 L78,41 M54,54 L78,67 M54,54 L54,84 M54,54 L30,67 M54,54 L30,41" />
+    <!-- 6 outer nodes -->
+    <path android:fillColor="#F7944A" android:pathData="M54,17.5 a6.5,6.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FAB888" android:pathData="M78,34.5 a6.5,6.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#F7944A" android:pathData="M78,60.5 a6.5,6.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#F7944A" android:pathData="M54,77.5 a6.5,6.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FAB888" android:pathData="M30,60.5 a6.5,6.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#F7944A" android:pathData="M30,34.5 a6.5,6.5 0 1,0 0.01,0 z" />
+    <!-- Center hub node -->
+    <path android:fillColor="#F7944A" android:pathData="M54,44 a10,10 0 1,0 0.01,0 z" />
 </vector>

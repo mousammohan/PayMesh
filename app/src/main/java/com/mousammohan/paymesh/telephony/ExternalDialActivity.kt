@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +44,10 @@ class ExternalDialActivity : ComponentActivity() {
         readRequest(intent)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(0xFF050403.toInt()),
+            navigationBarStyle = SystemBarStyle.dark(0xFF050403.toInt())
+        )
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         readRequest(intent)
@@ -145,9 +151,17 @@ fun CallControls(state: CallUiState, initiallyOpen: Boolean = false, waiting: ((
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
+                    onClick = { PaymentCallAssist.run(state.id, null, menuOnly = true) },
+                    label = { Text("Send 1") })
+                AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
                     onClick = { PaymentCallAssist.run(state.id, true) }, label = { Text("Send Mobile") })
                 AssistChip(enabled = !state.toneBusy && (!assist.filling || assist.canSkip),
                     onClick = { PaymentCallAssist.run(state.id, false) }, label = { Text("Send Amount") })
+            }
+            if (!assist.filling) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(enabled = !state.toneBusy,
+                    onClick = { PaymentCallAssist.run(state.id, null) }, label = { Text("Auto-Fill") })
+                AssistChip(onClick = { PaymentCallAssist.stop() }, label = { Text("Stop") })
             }
         }
         if (ringing) Button(onClick = { controller.act(state.id, "answer") },

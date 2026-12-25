@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
-import com.mousammohan.paymesh.domain.Rails
 
 data class SimCard(
     val slot: Int,
@@ -13,7 +12,6 @@ data class SimCard(
     val displayName: String,
     val isDefaultVoice: Boolean,
 ) {
-    val isJio: Boolean get() = Rails.isJioCarrier(carrierName)
     val label: String get() = "SIM ${slot + 1} · ${carrierName.ifBlank { displayName }}"
 }
 
@@ -39,16 +37,13 @@ object SimInfo {
     }
 
     /**
-     * Warnings before dialling: Jio cannot use *99# USSD, and a 123PAY call
-     * leaves on the default voice SIM, which must be the bank-registered one.
+     * Warnings before dialling: a 123PAY call leaves on the default voice
+     * SIM, which must be the bank-registered one.
      */
-    fun warnings(sims: List<SimCard>, selectedSlot: Int, ussd: Boolean): List<String> {
+    fun warnings(sims: List<SimCard>, selectedSlot: Int): List<String> {
         val warnings = mutableListOf<String>()
         val selected = sims.firstOrNull { it.slot == selectedSlot }
-        if (ussd && selected?.isJio == true) {
-            warnings.add("*99# USSD does not work on Jio. Use the 123PAY call route instead.")
-        }
-        if (!ussd && selected != null && !selected.isDefaultVoice && sims.size > 1) {
+        if (selected != null && !selected.isDefaultVoice && sims.size > 1) {
             warnings.add("Calls leave on your default voice SIM, which is not the SIM you selected. " +
                 "123PAY must be called from the number registered with your bank.")
         }
@@ -62,18 +57,28 @@ object SimInfo {
     }
 
     fun resolvePhoneAccountHandle(context: Context, selectedSlot: Int): android.telecom.PhoneAccountHandle? {
-        if (selectedSlot < 0 || !hasPhonePermission(context)) return null
+        if (!hasPhonePermission(context)) return null
         return runCatching {
-            val sub = context.getSystemService(SubscriptionManager::class.java)
-                ?.getActiveSubscriptionInfoForSimSlotIndex(selectedSlot) ?: return null
-            val tm = context.getSystemService(android.telephony.TelephonyManager::class.java) ?: return null
-            val telecom = context.getSystemService(android.telecom.TelecomManager::class.java) ?: return null
-            telecom.callCapablePhoneAccounts.singleOrNull { account ->
-                if (android.os.Build.VERSION.SDK_INT >= 30)
-                    tm.createForPhoneAccountHandle(account)?.subscriptionId == sub.subscriptionId
-                else account.id == sub.subscriptionId.toString() ||
-                    (account.id.isNotBlank() && account.id == sub.iccId)
-            }
+            val telecom = context.getSystemService(android.telecom.TelecomManager::class.java)
+                ?: return null
+            // Dual-SIM fallback: exact slot, else Android's default outgoing
+            // account, else the first call-capable account. Never strand the
+            // call inside PayMesh for want of a handle; Telecom can still ask
+            // via STATE_SELECT_PHONE_ACCOUNT when no account is supplied.
+            val exact = if (selectedSlot < 0) null else runCatching {
+                val sub = context.getSystemService(SubscriptionManager::class.java)
+                    ?.getActiveSubscriptionInfoForSimSlotIndex(selectedSlot)
+                val tm = context.getSystemService(android.telephony.TelephonyManager::class.java)
+                if (sub == null || tm == null) null
+                else telecom.callCapablePhoneAccounts.singleOrNull { account ->
+                    if (android.os.Build.VERSION.SDK_INT >= 30)
+                        tm.createForPhoneAccountHandle(account)?.subscriptionId == sub.subscriptionId
+                    else account.id == sub.subscriptionId.toString() ||
+                        (account.id.isNotBlank() && account.id == sub.iccId)
+                }
+            }.getOrNull()
+            exact ?: telecom.getDefaultOutgoingPhoneAccount("tel")
+                ?: telecom.callCapablePhoneAccounts.firstOrNull()
         }.getOrNull()
     }
 }

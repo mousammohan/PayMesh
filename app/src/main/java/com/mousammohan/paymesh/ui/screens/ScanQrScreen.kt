@@ -120,11 +120,16 @@ fun ScanQrScreen(
     var delivered by remember { mutableStateOf(false) }
     fun handle(value: String?, source: PaymentSource) {
         if (delivered || (filling && source == PaymentSource.QR_CAMERA)) return
-        val qr = value?.let { UpiQrParser.parse(it) } as? QrParseResult.Ok
-        if (qr == null) galleryStatus = "No valid UPI code. Try a different image."
-        else {
-            delivered = true
-            onScanned(qr.payment, source)
+        if (value == null) {
+            galleryStatus = "Could not read a QR code in this image. Try a sharper, brighter, uncropped photo."
+            return
+        }
+        when (val parsed = UpiQrParser.parse(value)) {
+            is QrParseResult.Error -> galleryStatus = parsed.reason.userMessage()
+            is QrParseResult.Ok -> {
+                delivered = true
+                onScanned(parsed.payment, source)
+            }
         }
     }
     val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

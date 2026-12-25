@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -93,6 +94,7 @@ fun HomeScreen(
     onSeeAllHistoryClick: () -> Unit,
     onTransactionClick: (TransactionEntity) -> Unit,
     onProfileClick: () -> Unit,
+    onHelpClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeAccount = state.selectedAccount
@@ -142,7 +144,18 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OfflineModeBadge(label = "Offline UPI")
+                        OfflineModeBadge(label = "OFFLINE")
+                        androidx.compose.material3.IconButton(
+                            onClick = onHelpClick,
+                            modifier = Modifier.size(38.dp).testTag("home_help_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.HelpOutline,
+                                contentDescription = "Help",
+                                tint = AmberPeach,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                         com.mousammohan.paymesh.ui.ProfileAvatar(38.dp, onProfileClick)
                     }
                 }
@@ -158,7 +171,12 @@ fun HomeScreen(
                     onRefreshClick = onRefreshClick
                 )
 
-                // 3. Four Quick Action Tiles
+                // 3. Section Header + Four Quick Action Tiles
+                Text(
+                    text = "QUICK ACTIONS",
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, letterSpacing = 1.0.sp),
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -229,11 +247,11 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = stringResource(R.string.this_week_title),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        color = TextSecondary,
-                                        fontSize = 14.sp
+                                    text = "THIS WEEK",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextMuted,
+                                        letterSpacing = 0.9.sp
                                     )
                                 )
                                 Icon(
@@ -425,20 +443,20 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = stringResource(R.string.recent_payments_title),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = PlusJakartaSans,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 16.5.sp,
-                                    color = TextPrimary
+                                text = "RECENT PAYMENTS",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.9.sp,
+                                    color = TextMuted
                                 )
                             )
                             Text(
-                                text = stringResource(R.string.see_all_action),
-                                style = MaterialTheme.typography.labelLarge.copy(
+                                text = "SEE ALL",
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     color = AmberPeach,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.5.sp
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.7.sp
                                 ),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -494,12 +512,12 @@ private fun QuickActionTile(
         },
         interactionSource = interactionSource,
         modifier = modifier
-            .iosPressScale(interactionSource, 0.94f)
-            .height(104.dp)
+            .iosPressScale(interactionSource, 0.96f)
+            .height(96.dp)
             .testTag(testTag),
-        shape = RoundedCornerShape(24.dp),
-        color = CardSurface.copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, HairlineBorder)
+        shape = RoundedCornerShape(14.dp),
+        color = CardSurface,
+        border = BorderStroke(1.dp, if (isPrimary) AmberPeach.copy(alpha = 0.4f) else HairlineBorder)
     ) {
         Column(
             modifier = Modifier

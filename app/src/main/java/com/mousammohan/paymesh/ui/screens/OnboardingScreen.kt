@@ -83,9 +83,9 @@ import com.mousammohan.paymesh.ui.theme.TextSecondary
 import com.mousammohan.paymesh.ui.viewmodel.PayMeshUiState
 import kotlinx.coroutines.launch
 
-private val WarmAmberHeadline = Color(0xFFEA8E4C)
-private val ButtonGradStart = Color(0xFFF9BF8F)
-private val ButtonGradEnd = Color(0xFFF39754)
+private val WarmAmberHeadline = Color(0xFFF7944A)
+private val ButtonGradStart = Color(0xFFFAB888)
+private val ButtonGradEnd = Color(0xFFF7944A)
 private val DotCream = Color(0xFFF0E4DA)
 private val CardMeshBorder = Color(0xFF564234)
 private val CardDotColor = Color(0x22C8A58C)
@@ -118,48 +118,6 @@ fun OnboardingScreen(
             .testTag("screen_0" + (currentPage + 1))
             .fillMaxSize()
             .background(ObsidianBg)
-            .drawBehind {
-                // Signature warm copper sweep from lower center-left
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            BottomCopperGlow.copy(alpha = 0.58f),
-                            BottomCopperGlow.copy(alpha = 0.22f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.36f, size.height * 0.86f),
-                        radius = size.width * 1.15f
-                    ),
-                    radius = size.width * 1.15f,
-                    center = Offset(size.width * 0.36f, size.height * 0.86f)
-                )
-                // Soft warm ambient glow at top-right
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            TopRightWarmGlow.copy(alpha = 0.42f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.92f, size.height * 0.14f),
-                        radius = size.width * 0.72f
-                    ),
-                    radius = size.width * 0.72f,
-                    center = Offset(size.width * 0.92f, size.height * 0.14f)
-                )
-                // Deep dark upper-left vignette
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.72f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.08f, size.height * 0.16f),
-                        radius = size.width * 0.65f
-                    ),
-                    radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.08f, size.height * 0.16f)
-                )
-            }
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
