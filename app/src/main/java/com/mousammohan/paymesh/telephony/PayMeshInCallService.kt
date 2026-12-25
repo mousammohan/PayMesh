@@ -3,9 +3,12 @@ package com.mousammohan.paymesh.telephony
 
 import android.app.NotificationManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
 import android.telecom.InCallService
+import androidx.annotation.RequiresApi
 import com.mousammohan.paymesh.AppForegroundTracker
 
 class PayMeshInCallService : InCallService() {
@@ -47,7 +50,21 @@ class PayMeshInCallService : InCallService() {
     }
     @Suppress("OVERRIDE_DEPRECATION") // Audio state callback for the Android 10–13 compatibility path.
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
-        InAppCallController.audio(audioState)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            InAppCallController.audio(audioState)
+        }
+    }
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
+        InAppCallController.endpointChanged(callEndpoint)
+    }
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
+        InAppCallController.endpointsAvailable(availableEndpoints)
+    }
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onMuteStateChanged(isMuted: Boolean) {
+        InAppCallController.muteChanged(isMuted)
     }
     override fun onCallRemoved(call: Call) = InAppCallController.detach(call)
 

@@ -1,16 +1,22 @@
-# PayMesh 1.0 for Android · Build 26
+# PayMesh 1.0 for Android · Build 27 (Android 10–16)
 
 PayMesh prepares UPI 123PAY payment details offline and places a bank voice call from Android after you tap **Continue**. It requires mobile signal only (no mobile data/Wi-Fi). **No `INTERNET` permission**, no sign-in, no accessibility service, no overlay, no wallet balance, and no PIN/OTP storage.
 
 > Distributed via **GitHub only** (no Google Play publish).
 
-## Download Build 26 APK
+## Download Build 27 APK (Android 10–16 / API 29–36)
 
-- **Latest Build 26 APKs (GitHub Release — direct download):** [PayMesh Build 26 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build26)
+- **Latest Build 27 APKs (GitHub Release — direct download):** [PayMesh Build 27 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build27)
   - `PayMesh-nosms-debug.apk` (`com.mousammohan.paymesh.nosms`) — **recommended** (zero SMS permission)
   - `PayMesh-voice-debug.apk` (`com.mousammohan.paymesh`) — separate package ID (auto SMS read disabled on Confirm)
-- **Previous Build 25 Release:** [PayMesh Build 25 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
+- **Previous Releases:** [Build 25](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
 - **GitHub Actions builds & unit-test reports:** [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Abuild-25-exact)
+
+### Android 16 (API 36) Compatibility
+- Compiled and targeted for **Android 16 (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 29`)** with **AGP 8.9.1 / Gradle 8.11.1**.
+- Uses modern **`CallEndpoint` API** (`onCallEndpointChanged`, `onAvailableCallEndpointsChanged`, `onMuteStateChanged`, `requestCallEndpointChange`) on Android 14–16 with `CallAudioState` fallback on Android 10–13.
+- Mandatory **edge-to-edge** enabled (`enableEdgeToEdge` with `#050403` dark system bars) and safe Compose system-bar insets across all screens.
+- **16 KB memory page size** ready (`CameraX 1.4.1`, `jniLibs.useLegacyPackaging = false`).
 
 > **Updating over an older build / signature conflict:** If Android says *"App not installed / package conflicts with existing package"*, the APK was signed with a different key. Do **not** blindly uninstall if you need your local encrypted payment history. Voice (`com.mousammohan.paymesh`) and No-SMS (`com.mousammohan.paymesh.nosms`) install side-by-side.
 

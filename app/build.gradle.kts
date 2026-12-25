@@ -13,13 +13,13 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.mousammohan.paymesh"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.mousammohan.paymesh"
         minSdk = 29
-        targetSdk = 34
-        versionCode = 26
+        targetSdk = 36
+        versionCode = 27
         versionName = "1.0"
     }
 
@@ -60,6 +60,10 @@ android {
         buildConfig = true
     }
     packaging {
+        jniLibs {
+            // Android 15/16 16KB memory page size compatibility (uncompressed, page-aligned .so).
+            useLegacyPackaging = false
+        }
         resources {
             // kotlinx-coroutines-android registers Dispatchers.Main via
             // META-INF/services; dropping it crashes Compose on launch.
@@ -86,10 +90,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.camera:camera-core:1.3.4")
-    implementation("androidx.camera:camera-camera2:1.3.4")
-    implementation("androidx.camera:camera-lifecycle:1.3.4")
-    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

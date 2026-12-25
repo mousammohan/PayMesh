@@ -3,7 +3,9 @@ package com.mousammohan.paymesh
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +16,11 @@ class MainActivity : ComponentActivity() {
     private var shared by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15/16 mandatory edge-to-edge with exact #050403 dark system bars.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(0xFF050403.toInt()),
+            navigationBarStyle = SystemBarStyle.dark(0xFF050403.toInt())
+        )
         super.onCreate(savedInstanceState)
         receive(intent)
         setContent { PayMeshApp(openIntentId, shared, { openIntentId = null }) { shared = null } }
