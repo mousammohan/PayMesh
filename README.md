@@ -9,7 +9,7 @@ PayMesh prepares UPI 123PAY payment details offline and places a bank voice call
 - **Latest Build 28 APKs (GitHub Release — direct download):** [PayMesh Build 28 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build28)
   - `PayMesh-nosms-debug.apk` (`com.mousammohan.paymesh.nosms`) — **recommended** (zero SMS permission)
   - `PayMesh-voice-debug.apk` (`com.mousammohan.paymesh`) — separate package ID (auto SMS read disabled on Confirm)
-- **Previous Releases:** [Build 27](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build27) · [Build 25](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
+- **Previous Releases:** [Build 25](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
 - **GitHub Actions builds & unit-test reports:** [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Abuild-25-exact)
 
 ### Low Balance? How to Know
