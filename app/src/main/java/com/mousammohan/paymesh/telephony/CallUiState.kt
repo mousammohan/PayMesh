@@ -12,7 +12,10 @@ data class CallUiState(
     val speaker: Boolean = false,
     val toneBusy: Boolean = false,
     val autoAnswered: Boolean = false,
-    val accountLabels: List<String> = emptyList()
+    val accountLabels: List<String> = emptyList(),
+    val paymentCall: Boolean = false,
+    val audioBoosted: Boolean = false,
+    val volumePercent: Int = 0
 ) {
     val live get() = phase != VoicePhase.IDLE && phase != VoicePhase.DISCONNECTED
     fun acceptsTone(key: Char) = phase == VoicePhase.ACTIVE && !toneBusy &&

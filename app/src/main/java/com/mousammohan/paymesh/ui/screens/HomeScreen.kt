@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -93,6 +94,7 @@ fun HomeScreen(
     onSeeAllHistoryClick: () -> Unit,
     onTransactionClick: (TransactionEntity) -> Unit,
     onProfileClick: () -> Unit,
+    onHelpClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeAccount = state.selectedAccount
@@ -143,6 +145,17 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OfflineModeBadge(label = "Offline UPI")
+                        androidx.compose.material3.IconButton(
+                            onClick = onHelpClick,
+                            modifier = Modifier.size(38.dp).testTag("home_help_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.HelpOutline,
+                                contentDescription = "Help",
+                                tint = AmberPeach,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                         com.mousammohan.paymesh.ui.ProfileAvatar(38.dp, onProfileClick)
                     }
                 }

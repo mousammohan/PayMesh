@@ -81,7 +81,9 @@ fun TransactionDetailsScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     matching: Boolean = false,
-    stopMatching: () -> Unit = {}
+    stopMatching: () -> Unit = {},
+    onBankSaidSuccess: ((TransactionEntity) -> Unit)? = null,
+    onBankSaidFailed: ((TransactionEntity) -> Unit)? = null
 ) {
     if (transaction == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -199,6 +201,39 @@ fun TransactionDetailsScreen(
                                 text = "Do not pay again while waiting for bank confirmation.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = AmberPeach)
                             )
+                        }
+                    }
+                    if (onBankSaidSuccess != null && onBankSaidFailed != null) {
+                        DarkBorderedCard(cornerRadius = 18.dp, backgroundColor = CardSurface) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "Did the bank confirm this payment on the call?",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { onBankSaidSuccess(transaction) },
+                                        modifier = Modifier.weight(1f).height(46.dp),
+                                        shape = RoundedCornerShape(50),
+                                        colors = ButtonDefaults.buttonColors(containerColor = AmberPeach, contentColor = TextOnAmber)
+                                    ) {
+                                        Text("Bank said Success", style = MaterialTheme.typography.labelLarge.copy(color = TextOnAmber, fontWeight = FontWeight.Bold))
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onBankSaidFailed(transaction) },
+                                        modifier = Modifier.weight(1f).height(46.dp),
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.dp, ErrorCoral.copy(alpha = 0.55f))
+                                    ) {
+                                        Text("Bank said Failed", style = MaterialTheme.typography.labelLarge.copy(color = ErrorCoral))
+                                    }
+                                }
+                                Text(
+                                    "Self-reported entries stay marked unverified until you check your bank statement.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted
+                                )
+                            }
                         }
                     }
                     Button(

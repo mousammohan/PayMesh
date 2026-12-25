@@ -111,7 +111,7 @@ object IntentCodec {
             onboardingDone = o.optBoolean("onboarding"), disclaimerAccepted = o.optBoolean("disclaimer"),
             bankName = o.optString("bank"), primarySimSlot = o.optInt("sim1", -1),
             carrier = o.optString("carrier"), maskAmount = o.optBoolean("masked"),
-            paymentLimit = o.optInt("limit", 5000).coerceIn(500, 5000), readUntil = o.optString("readUntil","0"),
+            paymentLimit = o.optInt("limit", 4999).coerceIn(500, 4999), readUntil = o.optString("readUntil","0"),
             secondarySimSlot = o.optInt("sim2", -1), dualSimEnabled = o.optBoolean("dualSim"),
             ivrTested = o.optBoolean("ivrTested"),
             setupSkipped = o.optBoolean("skipped"),

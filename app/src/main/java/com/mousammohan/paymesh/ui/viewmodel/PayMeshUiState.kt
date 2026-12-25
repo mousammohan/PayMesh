@@ -4,7 +4,7 @@ data class PayMeshSettings(
     val userName: String = "My profile",
     val confirmationMode: ConfirmationMode = ConfirmationMode.NO_SMS_SHARE_PASTE,
     val maskBalanceByDefault: Boolean = false,
-    val offlineTxnLimitRupees: Long = 5000,
+    val offlineTxnLimitRupees: Long = 4999,
     val language: String = "English",
     val lastSyncedLabel: String = "On device"
 )

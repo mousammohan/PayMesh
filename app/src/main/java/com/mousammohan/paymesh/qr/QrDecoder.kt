@@ -49,12 +49,43 @@ object QrDecoder {
     }
 
     @Synchronized
-    fun decodeBitmap(bitmap: Bitmap): String? = runCatching {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val source = RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
-        reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
-    }.getOrNull().also { reader.reset() }
+    fun decodeBitmap(bitmap: Bitmap): String? {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= 0 || h <= 0 || w.toLong() * h > 4_194_304L) return null
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        // Try normal, inverted (dark-mode screenshots), and 90°/180°/270° rotated frames.
+        fun tryPixels(buf: IntArray, width: Int, height: Int): String? = runCatching {
+            val source = RGBLuminanceSource(width, height, buf)
+            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+        }.getOrNull().also { reader.reset() }
+
+        tryPixels(pixels, w, h)?.let { return it }
+        val inverted = IntArray(pixels.size) { i ->
+            val p = pixels[i]
+            val a = p and -0x1000000
+            val r = 255 - ((p shr 16) and 0xFF)
+            val g = 255 - ((p shr 8) and 0xFF)
+            val b = 255 - (p and 0xFF)
+            a or (r shl 16) or (g shl 8) or b
+        }
+        tryPixels(inverted, w, h)?.let { return it }
+        fun rotate90Argb(src: IntArray, srcW: Int, srcH: Int): IntArray {
+            val out = IntArray(src.size)
+            for (y in 0 until srcH) for (x in 0 until srcW) {
+                out[x * srcH + (srcH - 1 - y)] = src[y * srcW + x]
+            }
+            return out
+        }
+        val rot90 = rotate90Argb(pixels, w, h)
+        tryPixels(rot90, h, w)?.let { return it }
+        val rot180 = rotate90Argb(rot90, h, w)
+        tryPixels(rot180, w, h)?.let { return it }
+        val rot270 = rotate90Argb(rot180, w, h)
+        tryPixels(rot270, h, w)?.let { return it }
+        return null
+    }
 
     /** Decodes a picked image, downsampling large photos first. */
     fun decodeStream(input: InputStream): String? {

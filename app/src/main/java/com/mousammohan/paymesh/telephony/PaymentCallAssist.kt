@@ -35,6 +35,8 @@ internal object PaymentCallAssist {
     var answered: Call? = null
         private set
 
+    fun isPaymentCall(call: Call): Boolean = outbound === call || answered === call
+
     fun arm(context: Context, row: PaymentIntent, number: String): String? {
         reset()
         val ctrl = InAppCallController
@@ -180,24 +182,24 @@ internal object PaymentCallAssist {
                                 call.playDtmfTone(digit)
                                 delay(cadence.millis)
                             } finally { call.stopDtmfTone() }
-                            delay(120L)
+                            delay(140L)
                         }
                     }
                 }
                 if (menuOnly) {
-                    send("Sending menu option", "1")
+                    send("Sending menu option (1)", "1")
                 } else {
                     if (mobileOnly == null) {
-                        pause(id, "Next · Transfer menu (1)", 2200L)
-                        send("Sending menu option", "1")
-                        pause(id, "Next · Recipient mobile", 2500L)
+                        pause(id, "Listening for bank greeting… Next: menu (1)", 3200L)
+                        send("Sending menu option (1)", "1")
+                        pause(id, "Waiting for prompt… Next: mobile number", 3000L)
                     }
                     if (mobileOnly != false) send("Sending recipient mobile", values.first)
-                    if (mobileOnly == null) pause(id, "Next · Amount", 2800L)
+                    if (mobileOnly == null) pause(id, "Waiting for prompt… Next: amount", 3200L)
                     if (mobileOnly != true) send("Sending amount", values.second.toString())
                 }
                 completed = true
-                ui.value = AssistUi(id, "Tones sent · Listen and verify the details")
+                ui.value = AssistUi(id, "Details sent · Listen to bank name & tap when asked for UPI PIN")
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: RuntimeException) {

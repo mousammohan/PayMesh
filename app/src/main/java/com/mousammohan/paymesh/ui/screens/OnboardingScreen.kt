@@ -83,9 +83,9 @@ import com.mousammohan.paymesh.ui.theme.TextSecondary
 import com.mousammohan.paymesh.ui.viewmodel.PayMeshUiState
 import kotlinx.coroutines.launch
 
-private val WarmAmberHeadline = Color(0xFFEA8E4C)
-private val ButtonGradStart = Color(0xFFF9BF8F)
-private val ButtonGradEnd = Color(0xFFF39754)
+private val WarmAmberHeadline = Color(0xFFF7944A)
+private val ButtonGradStart = Color(0xFFFAB888)
+private val ButtonGradEnd = Color(0xFFF7944A)
 private val DotCream = Color(0xFFF0E4DA)
 private val CardMeshBorder = Color(0xFF564234)
 private val CardDotColor = Color(0x22C8A58C)

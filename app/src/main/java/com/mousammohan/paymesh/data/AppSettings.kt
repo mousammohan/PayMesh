@@ -9,7 +9,7 @@ data class AppSettings(
     val bankName: String = "",
     val carrier: String = "",
     val maskAmount: Boolean = false,
-    val paymentLimit: Int = 5000,
+    val paymentLimit: Int = 4999,
     val readUntil: String = "0",
     val primarySimSlot: Int = -1,
     val secondarySimSlot: Int = -1,

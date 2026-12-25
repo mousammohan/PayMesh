@@ -105,8 +105,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-val ButtonGradStart = Color(0xFFF9BF8F)
-val ButtonGradEnd = Color(0xFFF39754)
+val ButtonGradStart = Color(0xFFFAB888)
+val ButtonGradEnd = Color(0xFFF7944A)
 val SunsetCopperGlow = Color(0xFF8C481E)
 val SunsetTaupeGlow = Color(0xFF5D4635)
 
@@ -365,50 +365,71 @@ fun PayMeshLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 38.dp
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(BronzeBadgeBg)
-            .border(1.dp, HeroCardBorder.copy(alpha = 0.8f), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(size * 0.56f)) {
-            val center = Offset(this.size.width / 2f, this.size.height / 2f)
-            val radius = this.size.minDimension * 0.36f
-            val nodeRadius = this.size.minDimension * 0.11f
-            val spokeWidth = this.size.minDimension * 0.1f
+    // Icon only: exact 6-node PayMesh mesh mark, no border, no box, no frame.
+    Canvas(modifier = modifier.size(size)) {
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val center = Offset(cx, cy)
+        val outerR = this.size.minDimension * 0.39f
+        val nodeR = this.size.minDimension * 0.088f
+        val spokeW = this.size.minDimension * 0.07f
+        val webW = this.size.minDimension * 0.055f
 
-            for (i in 0 until 6) {
-                val angle = (i * 60.0 - 90.0) * PI / 180.0
-                val end = Offset(
-                    x = center.x + (radius * cos(angle)).toFloat(),
-                    y = center.y + (radius * sin(angle)).toFloat()
-                )
-                drawLine(
-                    color = AmberPeach,
-                    start = center,
-                    end = end,
-                    strokeWidth = spokeWidth,
-                    cap = StrokeCap.Round
-                )
-                drawCircle(
-                    color = AmberPeach,
-                    radius = nodeRadius,
-                    center = end
-                )
-            }
-            drawCircle(
-                color = AmberPeach,
-                radius = nodeRadius * 1.25f,
-                center = center
-            )
-            drawCircle(
-                color = BronzeBadgeBg,
-                radius = nodeRadius * 0.45f,
-                center = center
+        val nodes = List(6) { i ->
+            val angle = (i * 60.0 - 90.0) * PI / 180.0
+            Offset(
+                x = cx + (outerR * cos(angle)).toFloat(),
+                y = cy + (outerR * sin(angle)).toFloat()
             )
         }
+        // Subtle hex perimeter segments for the exact mesh silhouette
+        for (i in 0 until 6) {
+            val next = nodes[(i + 1) % 6]
+            val mid = Offset(
+                (nodes[i].x + next.x) * 0.5f,
+                (nodes[i].y + next.y) * 0.5f
+            )
+            // Pull midpoint slightly inward toward center for the signature hex-star shape
+            val innerMid = Offset(
+                mid.x + (cx - mid.x) * 0.24f,
+                mid.y + (cy - mid.y) * 0.24f
+            )
+            drawLine(
+                color = AmberPeach,
+                start = nodes[i],
+                end = innerMid,
+                strokeWidth = webW,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = AmberPeach,
+                start = innerMid,
+                end = next,
+                strokeWidth = webW,
+                cap = StrokeCap.Round
+            )
+        }
+        // Six spokes from hub to outer nodes
+        nodes.forEachIndexed { idx, pt ->
+            drawLine(
+                color = AmberPeach,
+                start = center,
+                end = pt,
+                strokeWidth = spokeW,
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = if (idx == 1 || idx == 4) Color(0xFFFAB888) else AmberPeach,
+                radius = nodeR,
+                center = pt
+            )
+        }
+        // Solid center hub
+        drawCircle(
+            color = AmberPeach,
+            radius = nodeR * 1.48f,
+            center = center
+        )
     }
 }
 
