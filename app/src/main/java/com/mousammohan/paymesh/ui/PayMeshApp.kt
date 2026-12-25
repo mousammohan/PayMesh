@@ -164,6 +164,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     var showDisclosure by remember { mutableStateOf(false) }
     val assist by PaymentCallAssist.state.collectAsStateWithLifecycle()
     val cadence by InAppCallController.cadence.collectAsStateWithLifecycle()
+    val ivrSpeed by InAppCallController.ivrSpeed.collectAsStateWithLifecycle()
     val controls = callUi.takeIf { inApp && it.live }
     val roleAvailable = remember(context) { DialerRoleHelper.buildRoleRequestIntent(context) != null }
     val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -400,6 +401,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                     failure = ""
                     activeId = queued.id
                     root(16)
+                    stopWatch()
                     progress = PaymentCallProgress.STARTING
                     watcher = CallStateWatcher(context) { event ->
                         if (route == 16 && activeId == queued.id) progress = progress.next(event)
@@ -617,7 +619,11 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 onAutoAnswerChanged = { InAppCallController.setAutoAnswer(context, it) },
                                 onAutoFillChanged = { InAppCallController.setAutoFill(context, it) },
                                 enable = ::requestPhoneRole,
-                                onOpenAppInfo = { roleHelp = true })
+                                onOpenAppInfo = { roleHelp = true },
+                                ivrNumber = prefs.ivrNumber,
+                                onIvrNumberChanged = { num -> update { it.copy(ivrNumber = num) } },
+                                ivrSpeed = ivrSpeed,
+                                onIvrSpeedChanged = { preset -> InAppCallController.setIvrSpeed(context, preset) })
                             30 -> LanguageAlertsScreen(state, { modal = "share" }, ::back)
                             31 -> SecurityPrivacyScreen(state, { value -> update { it.copy(maskAmount = value) } },
                                 { value -> update { it.copy(paymentLimit = value.toInt()) } },

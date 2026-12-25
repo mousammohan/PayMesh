@@ -19,7 +19,7 @@ android {
         applicationId = "com.mousammohan.paymesh"
         minSdk = 29
         targetSdk = 36
-        versionCode = 28
+        versionCode = 29
         versionName = "1.0"
     }
 

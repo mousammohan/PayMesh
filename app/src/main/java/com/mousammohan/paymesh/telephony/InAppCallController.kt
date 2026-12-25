@@ -24,6 +24,8 @@ object InAppCallController {
     val state = mutable.asStateFlow()
     private val duration = MutableStateFlow(ToneDuration.STANDARD)
     val cadence = duration.asStateFlow()
+    private val speedPref = MutableStateFlow(IvrSpeedPreset.STANDARD)
+    val ivrSpeed = speedPref.asStateFlow()
     private val answerPref = MutableStateFlow(true)
     private val fillPref = MutableStateFlow(true)
     val autoAnswer = answerPref.asStateFlow()
@@ -37,6 +39,12 @@ object InAppCallController {
         disclosurePref.value = p.getBoolean("dialer_disclosure_accepted", false)
         duration.value = ToneDuration.values().firstOrNull { it.name == p.getString("dtmf_cadence", null) }
             ?: ToneDuration.STANDARD
+        speedPref.value = IvrSpeedPreset.values().firstOrNull { it.name == p.getString("ivr_speed_preset", null) }
+            ?: IvrSpeedPreset.STANDARD
+    }
+    fun setIvrSpeed(context: Context, preset: IvrSpeedPreset) {
+        speedPref.value = preset
+        prefs(context).edit().putString("ivr_speed_preset", preset.name).apply()
     }
     private val disclosurePref = MutableStateFlow(false)
     val disclosureAccepted = disclosurePref.asStateFlow()
