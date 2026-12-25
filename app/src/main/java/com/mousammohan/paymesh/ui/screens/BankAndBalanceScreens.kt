@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.data.model.BankAccountEntity
 import com.mousammohan.paymesh.data.model.BankOption
 import com.mousammohan.paymesh.data.model.SupportedIndianBanks
