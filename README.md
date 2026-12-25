@@ -1,14 +1,15 @@
-# PayMesh 1.0 for Android · Build 25
+# PayMesh 1.0 for Android · Build 26
 
 PayMesh prepares UPI 123PAY payment details offline and places a bank voice call from Android after you tap **Continue**. It requires mobile signal only (no mobile data/Wi-Fi). **No `INTERNET` permission**, no sign-in, no accessibility service, no overlay, no wallet balance, and no PIN/OTP storage.
 
 > Distributed via **GitHub only** (no Google Play publish).
 
-## Download Build 25 APK
+## Download Build 26 APK
 
-- **Latest Build 25 APKs (GitHub Release — direct download):** [PayMesh Build 25 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
+- **Latest Build 26 APKs (GitHub Release — direct download):** [PayMesh Build 26 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build26)
   - `PayMesh-nosms-debug.apk` (`com.mousammohan.paymesh.nosms`) — **recommended** (zero SMS permission)
   - `PayMesh-voice-debug.apk` (`com.mousammohan.paymesh`) — separate package ID (auto SMS read disabled on Confirm)
+- **Previous Build 25 Release:** [PayMesh Build 25 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
 - **GitHub Actions builds & unit-test reports:** [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Abuild-25-exact)
 
 > **Updating over an older build / signature conflict:** If Android says *"App not installed / package conflicts with existing package"*, the APK was signed with a different key. Do **not** blindly uninstall if you need your local encrypted payment history. Voice (`com.mousammohan.paymesh`) and No-SMS (`com.mousammohan.paymesh.nosms`) install side-by-side.
@@ -26,8 +27,8 @@ Use a test phone and **small amounts (₹1–₹10)** first. Maximum safety cap 
 5. **Amount & confirm:** Whole rupees up to **₹4,999**, small-amount test warning, and Airplane mode / active-SIM check.
 6. **Inbuilt dialer backend + Processing frontend:** Places the 123PAY call via `InCallService` inside PayMesh (no system dialer screen). Keeps the screen awake and `FLAG_SECURE` active during the call.
 7. **Auto speaker & volume:** Turns speaker **ON**, keeps mic unmuted, raises voice call volume to **≥ 70%** of max, and restores original volume after the call ends.
-8. **Auto DTMF:** Sends menu (`1`), recipient mobile, and whole-rupee amount on cellular-safe delays (3200ms / 3000ms / 3200ms, 180ms tone / 140ms gap), then **stops before confirmation and PIN**. Manual recovery chips (`Send Next`, `Stop Auto-Fill`, `Send 1`, `Send Mobile`, `Send Amount`) are available.
-9. **Bank callback:** Single-use 90-second auto-answer window for short (<12s) incomplete legs while the app is visible and unlocked (caller ID is unverified). If a callback arrives after that window, tap **Continue to answer** inside the Processing screen.
+8. **Auto DTMF:** Uses centralized `IvrTimingConfig` (ready to plug in exact bank audio timings once recorded), handles OEMs that strip `EXTRA_OUTGOING_CALL_EXTRAS` or reformat tel handles (`+91`/leading `0`), stays bound by call identity so `onDetailsChanged` cannot interrupt DTMF, and **stops before confirmation and PIN**. Manual recovery chips (`Send Next`, `Stop Auto-Fill`, `Send 1`, `Send Mobile`, `Send Amount`) work on both outbound calls and callbacks.
+9. **Bank callback (no system dialer popup):** Single-use 90-second auto-answer window (covers legs up to 30s including after DTMF completes) while PayMesh is visible and unlocked. Suppresses `ExternalDialActivity`, ringtone, and full-screen incoming popup on payment calls & callbacks so the user stays silently on **Processing**. Disarms after 1 answer, timeout, or cancel (caller ID is unverified).
 10. **Generic keypad (on demand only):** Hidden until you tap **Bank is asking for UPI PIN**. Sends live DTMF `0–9 * #` directly to the bank call only — digits are never shown, counted, stored, logged, or captured.
 11. **Honest outcome (no auto SMS read, no fake success):** Android blocks apps from hearing bank call audio and PayMesh does not auto-read SMS. After the call ends, PayMesh lands on **Waiting** with **Bank said Success**, **Not sure · Keep Waiting**, and **Bank said Failed** (plus manual bank SMS paste/share review). Self-reported entries stay marked unverified until you check your bank statement.
 12. **Local encrypted history:** No PIN, OTP, or raw SMS stored.

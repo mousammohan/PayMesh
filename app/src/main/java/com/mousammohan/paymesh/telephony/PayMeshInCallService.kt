@@ -16,12 +16,34 @@ class PayMeshInCallService : InCallService() {
     }
     override fun onCallAdded(call: Call) {
         InAppCallController.attach(this, call)
-        if (!AppForegroundTracker.isInForeground || !embedded)
+        // Payment calls & callbacks must stay on MainActivity (Processing),
+        // never flashing ExternalDialActivity or a system dialer popup.
+        if (PaymentCallAssist.isPaymentCall(call) || PaymentCallAssist.isWaitingForCallback()) {
+            if (!AppForegroundTracker.isInForeground) {
+                runCatching {
+                    startActivity(android.content.Intent()
+                        .setClassName(this, "com.mousammohan.paymesh.MainActivity")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+            }
+        } else if (!AppForegroundTracker.isInForeground || !embedded) {
             onBringToForeground(false)
+        }
     }
     override fun onBringToForeground(showDialpad: Boolean) {
-        if (InAppCallController.state.value.live)
-            runCatching { startActivity(CallStyleNotifier.open(this).putExtra("pad", showDialpad)) }
+        val current = InAppCallController.state.value
+        if (!current.live) return
+        if (current.paymentCall || PaymentCallAssist.isWaitingForCallback()) {
+            runCatching {
+                startActivity(android.content.Intent()
+                    .setClassName(this, "com.mousammohan.paymesh.MainActivity")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                        android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+            return
+        }
+        runCatching { startActivity(CallStyleNotifier.open(this).putExtra("pad", showDialpad)) }
     }
     @Suppress("OVERRIDE_DEPRECATION") // Audio state callback for the Android 10–13 compatibility path.
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
@@ -36,7 +58,8 @@ class PayMeshInCallService : InCallService() {
             lastToken = ""
             return
         }
-        val id = if (ui.phase == VoicePhase.RINGING) 401 else 402
+        val silentPayment = ui.paymentCall || ui.autoAnswered || PaymentCallAssist.isWaitingForCallback()
+        val id = if (ui.phase == VoicePhase.RINGING && !silentPayment) 401 else 402
         val old = notificationId
         if (id == old && lastToken == ui.id && id == 401) return
         val notification = CallStyleNotifier.build(this, ui)
