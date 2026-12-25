@@ -1,6 +1,8 @@
 package com.mousammohan.paymesh.ui.screens
 
+import com.mousammohan.paymesh.telephony.IvrSpeedPreset
 import com.mousammohan.paymesh.telephony.ToneDuration
+import com.mousammohan.paymesh.domain.Rails
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +77,11 @@ fun BankSimSettingsScreen(
     onTone: (ToneDuration) -> Unit = {}, enable: () -> Unit = {},
     autoAnswerEnabled: Boolean = false, autoFillEnabled: Boolean = false,
     onAutoAnswerChanged: (Boolean) -> Unit = {}, onAutoFillChanged: (Boolean) -> Unit = {},
-    onOpenAppInfo: () -> Unit = {}
+    onOpenAppInfo: () -> Unit = {},
+    ivrNumber: String = Rails.IVR_NUMBERS.first(),
+    onIvrNumberChanged: (String) -> Unit = {},
+    ivrSpeed: IvrSpeedPreset = IvrSpeedPreset.STANDARD,
+    onIvrSpeedChanged: (IvrSpeedPreset) -> Unit = {}
 ) {
     SettingsSubScaffold(title = "Bank & network", onBackClick = onBackClick, modifier = modifier) {
         DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
@@ -91,13 +97,32 @@ fun BankSimSettingsScreen(
                     }
                 }
                 else {
-                    ToggleLine(Icons.Filled.Info, "Auto-answer incoming call",
-                        "After a short payment call, any caller on that line could hear you. One attempt within 90 seconds while this app is open and unlocked. Caller ID is unverified.",
+                    ToggleLine(Icons.Filled.Info, "Auto-answer bank callback",
+                        "Single-use 90s window after Continue (covers legs up to 30s including after DTMF completes) while visible and unlocked. Caller ID is unverified.",
                         autoAnswerEnabled, onAutoAnswerChanged)
-                    ToggleLine(Icons.Filled.SignalCellularAlt, "Auto-fill mobile & amount into IVR",
-                        "Sends 1, mobile and amount on the outgoing call only. Fixed timing may miss prompts. Listen and stop if they differ.",
+                    ToggleLine(Icons.Filled.SignalCellularAlt, "Auto-fill menu, mobile & amount",
+                        "Sends menu 1, recipient mobile and whole-rupee amount, then stops before confirmation/PIN. Adjust speed below if your bank speaks faster or slower.",
                         autoFillEnabled, onAutoFillChanged)
-                    Text("Keypad tone duration")
+                    Text("IVR WAIT SPEED", style = MaterialTheme.typography.labelSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IvrSpeedPreset.values().take(2).forEach { preset ->
+                            androidx.compose.material3.FilterChip(
+                                selected = ivrSpeed == preset,
+                                onClick = { onIvrSpeedChanged(preset) },
+                                label = { Text(preset.label) }
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IvrSpeedPreset.values().drop(2).forEach { preset ->
+                            androidx.compose.material3.FilterChip(
+                                selected = ivrSpeed == preset,
+                                onClick = { onIvrSpeedChanged(preset) },
+                                label = { Text(preset.label) }
+                            )
+                        }
+                    }
+                    Text("KEYPAD TONE DURATION", style = MaterialTheme.typography.labelSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ToneDuration.values().forEach { tone ->
                             androidx.compose.material3.FilterChip(selected = cadence == tone,
@@ -105,7 +130,24 @@ fun BankSimSettingsScreen(
                         }
                     }
                 }
-                Text("Choose your bank-registered number for calls in Android.", color = TextSecondary)
+                HorizontalDivider(color = HairlineBorder)
+                Text("123PAY SERVICE NUMBER", style = MaterialTheme.typography.labelSmall)
+                Rails.IVR_NUMBERS.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { num ->
+                            androidx.compose.material3.FilterChip(
+                                selected = ivrNumber == num,
+                                onClick = { onIvrNumberChanged(num) },
+                                label = { Text(num) }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "Confirm your bank's 123PAY number before calling. Changing the number resets setup verification.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
             }
         }
 

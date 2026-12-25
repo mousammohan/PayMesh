@@ -97,8 +97,9 @@ fun HistoryScreen(
         }
     }
 
+    // Group by calendar date instead of exact minute so same-day payments stay together.
     val grouped = remember(filteredTransactions) {
-        filteredTransactions.groupBy { it.dateBucket }
+        filteredTransactions.groupBy { it.dateBucket.substringBefore(" · ").uppercase() }
     }
 
     LazyColumn(
@@ -154,7 +155,7 @@ fun HistoryScreen(
                 }
 
                 // Interactive Weekly Dot-Matrix Card
-                DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
+                DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -297,11 +298,13 @@ fun HistoryScreen(
                     grouped.forEach { (bucket, txns) ->
                         Text(
                             text = bucket,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = TextMuted,
+                                letterSpacing = 0.9.sp
+                            ),
                             modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                         )
-                        DarkBorderedCard(cornerRadius = 22.dp, backgroundColor = CardSurface) {
+                        DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
                             Column(
                                 modifier = Modifier.padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)

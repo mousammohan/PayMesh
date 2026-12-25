@@ -227,13 +227,14 @@ internal object PaymentCallAssist {
                 if (menuOnly) {
                     send("Sending menu option (1)", "1")
                 } else {
+                    val timing = ctrl.ivrSpeed.value
                     if (mobileOnly == null) {
-                        pause(id, "Listening for bank greeting… Next: menu (1)", IvrTimingConfig.INITIAL_GREETING_WAIT_MS)
+                        pause(id, "Listening for bank greeting… Next: menu (1)", timing.greetingWaitMs)
                         send("Sending menu option (1)", "1")
-                        pause(id, "Waiting for prompt… Next: mobile number", IvrTimingConfig.AFTER_MENU_WAIT_MS)
+                        pause(id, "Waiting for prompt… Next: mobile number", timing.afterMenuWaitMs)
                     }
                     if (mobileOnly != false) send("Sending recipient mobile", values.first)
-                    if (mobileOnly == null) pause(id, "Waiting for prompt… Next: amount", IvrTimingConfig.AFTER_MOBILE_WAIT_MS)
+                    if (mobileOnly == null) pause(id, "Waiting for prompt… Next: amount", timing.afterMobileWaitMs)
                     if (mobileOnly != true) send("Sending amount", values.second.toString())
                 }
                 completed = true

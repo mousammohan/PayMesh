@@ -44,4 +44,17 @@ class CallHandleMatcherAndCallbackTest {
         val off = SessionWindow(0L, false, 90_000L, 30_000L, armAfterComplete = true)
         assertFalse(off.finish(5_000L, true))
     }
+
+    @Test fun ivrSpeedPresetsArePositiveAndStrictlyOrdered() {
+        val presets = com.mousammohan.paymesh.telephony.IvrSpeedPreset.values()
+        assertEquals(4, presets.size)
+        for (i in presets.indices) {
+            assertTrue(presets[i].greetingWaitMs > 0L)
+            assertTrue(presets[i].afterMenuWaitMs > 0L)
+            assertTrue(presets[i].afterMobileWaitMs > 0L)
+            if (i > 0) {
+                assertTrue(presets[i].greetingWaitMs > presets[i - 1].greetingWaitMs)
+            }
+        }
+    }
 }

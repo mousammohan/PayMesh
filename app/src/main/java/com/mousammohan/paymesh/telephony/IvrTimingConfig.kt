@@ -1,8 +1,23 @@
 package com.mousammohan.paymesh.telephony
 
 /**
+ * User-selectable IVR delay presets so users can adapt auto-DTMF timing
+ * to fast or slow bank voice greetings right on the phone without rebuilding.
+ */
+enum class IvrSpeedPreset(
+    val label: String,
+    val greetingWaitMs: Long,
+    val afterMenuWaitMs: Long,
+    val afterMobileWaitMs: Long
+) {
+    FAST("Fast · 2s", 2000L, 2000L, 2200L),
+    STANDARD("Standard · 3.2s", 3200L, 3000L, 3200L),
+    SLOW("Slow · 5s", 5000L, 4200L, 4500L),
+    EXTRA_SLOW("Extra · 7s", 7000L, 5500L, 5500L)
+}
+
+/**
  * Single centralized timing table for 123PAY IVR auto-DTMF.
- * Replace these defaults directly once real bank call audio is measured.
  */
 object IvrTimingConfig {
     const val INITIAL_GREETING_WAIT_MS = 3200L

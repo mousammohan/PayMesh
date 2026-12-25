@@ -1,0 +1,88 @@
+name: Emulator Smoke Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    name: Boot APK on Android emulator & capture screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build No-SMS debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleNoSmsDebug
+
+      - name: Enable KVM permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run emulator smoke test and capture screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set -eu
+            mkdir -p screenshots
+            adb wait-for-device
+            adb shell input keyevent 82 || true
+            adb install -r app/build/outputs/apk/noSms/debug/app-noSms-debug.apk
+            adb logcat -c
+            adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
+            sleep 0.35
+            adb exec-out screencap -p > screenshots/01_splash.png
+            sleep 2.0
+            adb exec-out screencap -p > screenshots/02_permission_gate.png
+            adb shell pm grant com.mousammohan.paymesh.nosms android.permission.CALL_PHONE || true
+            adb shell pm grant com.mousammohan.paymesh.nosms android.permission.READ_PHONE_STATE || true
+            adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
+            sleep 1.5
+            adb exec-out screencap -p > screenshots/03_call_perms_granted_gate.png
+            adb shell cmd role add-role-holder android.app.role.DIALER com.mousammohan.paymesh.nosms 0 || true
+            adb shell am force-stop com.mousammohan.paymesh.nosms
+            adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
+            sleep 1.8
+            adb exec-out screencap -p > screenshots/04_unlocked_after_role.png
+            adb logcat -d > screenshots/logcat.txt
+            echo "Checking for fatal crashes in logcat..."
+            if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL" screenshots/logcat.txt; then
+              echo "CRASH DETECTED!"
+              exit 1
+            fi
+            echo "No fatal crashes detected!"
+            ls -la screenshots/
+
+      - name: Upload emulator screenshots & logcat
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: PayMesh-emulator-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 14
