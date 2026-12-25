@@ -106,8 +106,13 @@ fun SettingsScreen(
                     }
                 }
 
+                Text(
+                    text = "PREFERENCES & SAFETY",
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, letterSpacing = 1.0.sp),
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
                 // Sub-screen navigation hub (29–32 + 11)
-                DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
+                DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
                         SettingsNavRow(
                             icon = Icons.Filled.AccountBalance,

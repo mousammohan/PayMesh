@@ -1,16 +1,26 @@
-# PayMesh 1.0 for Android · Build 27 (Android 10–16)
+# PayMesh 1.0 for Android · Build 28 (Android 10–16)
 
 PayMesh prepares UPI 123PAY payment details offline and places a bank voice call from Android after you tap **Continue**. It requires mobile signal only (no mobile data/Wi-Fi). **No `INTERNET` permission**, no sign-in, no accessibility service, no overlay, no wallet balance, and no PIN/OTP storage.
 
 > Distributed via **GitHub only** (no Google Play publish).
 
-## Download Build 27 APK (Android 10–16 / API 29–36)
+## Download Build 28 APK (Android 10–16 / API 29–36)
 
-- **Latest Build 27 APKs (GitHub Release — direct download):** [PayMesh Build 27 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build27)
+- **Latest Build 28 APKs (GitHub Release — direct download):** [PayMesh Build 28 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build28)
   - `PayMesh-nosms-debug.apk` (`com.mousammohan.paymesh.nosms`) — **recommended** (zero SMS permission)
   - `PayMesh-voice-debug.apk` (`com.mousammohan.paymesh`) — separate package ID (auto SMS read disabled on Confirm)
-- **Previous Releases:** [Build 25](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
+- **Previous Releases:** [Build 27](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build27) · [Build 25](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
 - **GitHub Actions builds & unit-test reports:** [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml?query=branch%3Abuild-25-exact)
+
+### Low Balance? How to Know
+- PayMesh has **no internet** and **never shows a fake balance**.
+- Tap **CHECK BALANCE** on Home, Amount, or Confirm to call your bank's 123PAY balance menu directly inside PayMesh.
+- If your balance is low during a payment call, the bank announces *"Insufficient balance"* or declines before debiting. You can record **`INSUFFICIENT BALANCE`** honestly in local history after the call.
+
+### UI & Typography (Build 28)
+- Flat matte `#050403` obsidian surfaces with crisp `1dp` hairline borders (removed decorative radial glow halos & gradient card borders).
+- **Plus Jakarta Sans Bold** display numerals (`tnum` tabular figures), **Inter** body, **JetBrains Mono** for UPI IDs/mobile numbers/references, and intentional **BOLD ALL-CAPS** section headers & status labels.
+- Solid `#F7944A` primary actions, `#FAB888` secondary accents, and borderless 6-node logo mark.
 
 ### Android 16 (API 36) Compatibility
 - Compiled and targeted for **Android 16 (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 29`)** with **AGP 8.9.1 / Gradle 8.11.1**.

@@ -117,7 +117,8 @@ fun AfterScanScreen(
     offlineLimitRupees: Long,
     onContinue: (PendingPaymentDraft) -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCheckBalanceClick: (() -> Unit)? = null
 ) {
     val qrMobile = remember(draft.qr?.vpa) { draft.qr?.extractedMobile() }
     val isLetterVpa = draft.qr != null && qrMobile == null
@@ -234,10 +235,35 @@ fun AfterScanScreen(
                 modifier = Modifier.fillMaxWidth().testTag("after_scan_mobile_input")
             )
             Text(
-                "First time testing? Try a small amount (₹1–₹10) first. Max limit: ₹4,999.",
-                style = MaterialTheme.typography.bodySmall,
-                color = AmberPeachBright
+                "FIRST TIME? TEST ₹1–₹10 · MAX CAP ₹4,999",
+                style = MaterialTheme.typography.labelSmall.copy(color = AmberPeachBright, letterSpacing = 0.7.sp)
             )
+            if (onCheckBalanceClick != null) {
+                Surface(
+                    onClick = onCheckBalanceClick,
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, HairlineBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("LOW BALANCE? CHECK FIRST", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
+                            Text(
+                                "If balance is low, the bank call declines before debiting.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("CHECK", style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach))
+                    }
+                }
+            }
             // Amount card
             DarkBorderedCard(cornerRadius = 26.dp, backgroundColor = CardSurface) {
                 Column(
@@ -370,7 +396,8 @@ fun ConfirmPaymentScreen(
     options: @Composable () -> Unit,
     onConfirmAndCall: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCheckBalanceClick: (() -> Unit)? = null
 ) {
     val isContact = draft.source != PaySource.QR
 
@@ -467,6 +494,15 @@ fun ConfirmPaymentScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            if (onCheckBalanceClick != null) {
+                PayMeshOutlinedPillButton(
+                    label = "CHECK BANK BALANCE FIRST",
+                    onClick = onCheckBalanceClick,
+                    textColor = AmberPeach,
+                    borderColor = AmberPeach.copy(alpha = 0.45f),
+                    height = 46.dp
+                )
+            }
             options()
             PayMeshCapsuleButton(
                 label = "Continue",
@@ -490,6 +526,7 @@ fun PayingPopupScreen(
     waitingForCall: Boolean = false, cancelAnswer: () -> Unit = {},
     onBankSaidSuccess: (() -> Unit)? = null,
     onBankSaidFailed: (() -> Unit)? = null,
+    onLowBalance: (() -> Unit)? = null,
     onKeepWaiting: (() -> Unit)? = null
 ) {
     val assist by com.mousammohan.paymesh.telephony.PaymentCallAssist.state.collectAsState()
@@ -716,15 +753,27 @@ fun PayingPopupScreen(
         }
         if (canReview && !waitingForCall && onBankSaidSuccess != null && onBankSaidFailed != null && onKeepWaiting != null) {
             Text(
+                "BANK CONFIRMATION",
+                style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach, letterSpacing = 1.0.sp)
+            )
+            Text(
                 "PayMesh cannot hear your bank call and does not auto-read SMS. What did the bank say?",
                 style = MaterialTheme.typography.bodySmall,
-                color = AmberPeachBright,
+                color = TextSecondary,
                 textAlign = TextAlign.Center
             )
-            PayMeshCapsuleButton(label = "Bank said Success", onClick = onBankSaidSuccess)
-            PayMeshOutlinedPillButton(label = "Not sure · Keep Waiting", onClick = onKeepWaiting)
+            PayMeshCapsuleButton(label = "BANK SAID SUCCESS", onClick = onBankSaidSuccess)
+            PayMeshOutlinedPillButton(label = "NOT SURE · KEEP WAITING", onClick = onKeepWaiting)
+            if (onLowBalance != null) {
+                PayMeshOutlinedPillButton(
+                    label = "INSUFFICIENT BALANCE",
+                    onClick = onLowBalance,
+                    textColor = AmberPeachBright,
+                    borderColor = AmberPeach.copy(alpha = 0.45f)
+                )
+            }
             PayMeshOutlinedPillButton(
-                label = "Bank said Failed",
+                label = "BANK SAID FAILED",
                 onClick = onBankSaidFailed,
                 textColor = ErrorCoral,
                 borderColor = ErrorCoral.copy(alpha = 0.5f)

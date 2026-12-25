@@ -83,7 +83,8 @@ fun TransactionDetailsScreen(
     matching: Boolean = false,
     stopMatching: () -> Unit = {},
     onBankSaidSuccess: ((TransactionEntity) -> Unit)? = null,
-    onBankSaidFailed: ((TransactionEntity) -> Unit)? = null
+    onBankSaidFailed: ((TransactionEntity) -> Unit)? = null,
+    onLowBalance: ((TransactionEntity) -> Unit)? = null
 ) {
     if (transaction == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -204,28 +205,43 @@ fun TransactionDetailsScreen(
                         }
                     }
                     if (onBankSaidSuccess != null && onBankSaidFailed != null) {
-                        DarkBorderedCard(cornerRadius = 18.dp, backgroundColor = CardSurface) {
+                        DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
+                                    "BANK CALL OUTCOME",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach, letterSpacing = 0.9.sp)
+                                )
+                                Text(
                                     "Did the bank confirm this payment on the call?",
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
                                         onClick = { onBankSaidSuccess(transaction) },
                                         modifier = Modifier.weight(1f).height(46.dp),
-                                        shape = RoundedCornerShape(50),
+                                        shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = AmberPeach, contentColor = TextOnAmber)
                                     ) {
-                                        Text("Bank said Success", style = MaterialTheme.typography.labelLarge.copy(color = TextOnAmber, fontWeight = FontWeight.Bold))
+                                        Text("SUCCESS", style = MaterialTheme.typography.labelMedium.copy(color = TextOnAmber, fontWeight = FontWeight.Bold))
                                     }
                                     OutlinedButton(
                                         onClick = { onBankSaidFailed(transaction) },
                                         modifier = Modifier.weight(1f).height(46.dp),
-                                        shape = RoundedCornerShape(50),
+                                        shape = RoundedCornerShape(12.dp),
                                         border = BorderStroke(1.dp, ErrorCoral.copy(alpha = 0.55f))
                                     ) {
-                                        Text("Bank said Failed", style = MaterialTheme.typography.labelLarge.copy(color = ErrorCoral))
+                                        Text("FAILED", style = MaterialTheme.typography.labelMedium.copy(color = ErrorCoral, fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                                if (onLowBalance != null) {
+                                    OutlinedButton(
+                                        onClick = { onLowBalance(transaction) },
+                                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.45f))
+                                    ) {
+                                        Text("INSUFFICIENT BALANCE", style = MaterialTheme.typography.labelMedium.copy(color = AmberPeach, fontWeight = FontWeight.Bold))
                                     }
                                 }
                                 Text(
@@ -411,7 +427,7 @@ private fun TxnDetailRow(label: String, value: String, valueColor: Color = TextP
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, letterSpacing = 0.8.sp))
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,

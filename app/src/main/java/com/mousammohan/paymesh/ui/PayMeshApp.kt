@@ -438,14 +438,14 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     }
     val limit = minOf(prefs.paymentLimit.toLong(), Rails.IVR_APP_CAP_RUPEES)
     fun paste(t: TransactionEntity) { activeId = t.localId; modal = "paste" }
-    fun markBankCallOutcome(id: String, succeeded: Boolean) = runTask {
+    fun markBankCallOutcome(id: String, succeeded: Boolean, reason: String = "Bank reported failure on call") = runTask {
         val saved = repo.finish(id) { row ->
             if (succeeded) row.copy(
                 status = PaymentStatus.CONFIRMED,
                 manuallyConfirmed = true,
                 confirmationExcerpt = "Reported paid on bank call",
                 updatedAtMillis = System.currentTimeMillis()
-            ) else row.failed("Bank reported failure on call")
+            ) else row.failed(reason)
         }
         if (saved != null) {
             activeId = id
@@ -493,7 +493,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                     qr = qr, origin = origin)
                                 go(14)
                             }, ::back)
-                            14 -> AfterScanScreen(draft, bank, limit, ::review, ::back)
+                            14 -> AfterScanScreen(draft, bank, limit, ::review, ::back, onCheckBalanceClick = toBank)
                             15, 20 -> ConfirmPaymentScreen(draft, bank, state.settings.confirmationMode, { go(6) },
                                 "123PAY Bank call · " + prefs.ivrNumber, {
                                     val airplaneOn = runCatching {
@@ -537,7 +537,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                         "Continue calls the bank. Enter number and amount on the call keypad when asked. Call charges may apply.",
                                         style = MaterialTheme.typography.bodySmall
                                     )
-                                }, ::send, ::back)
+                                }, ::send, ::back, onCheckBalanceClick = toBank)
                             16 -> PayingPopupScreen(
                                 when {
                                     checking -> "Verifying local record"
@@ -576,6 +576,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 waitingForCall = assist.waiting, cancelAnswer = { PaymentCallAssist.reset() },
                                 onBankSaidSuccess = { activeId?.let { id -> markBankCallOutcome(id, true) } },
                                 onBankSaidFailed = { activeId?.let { id -> markBankCallOutcome(id, false) } },
+                                onLowBalance = { activeId?.let { id -> markBankCallOutcome(id, false, "Insufficient balance (reported on bank call)") } },
                                 onKeepWaiting = { root(27) })
                             17 -> if (txn?.status == TransactionStatus.PAID)
                                 PaymentSuccessScreen(txn, home, { root(26) })
@@ -604,7 +605,8 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 matching = matchingId != null && matchingId == activeId && granted(RECEIVE_SMS),
                                 stopMatching = { activeId?.let { id -> runTask { repo.stopMatching(id); matchingId = null } } },
                                 onBankSaidSuccess = { t -> markBankCallOutcome(t.localId, true) },
-                                onBankSaidFailed = { t -> markBankCallOutcome(t.localId, false) })
+                                onBankSaidFailed = { t -> markBankCallOutcome(t.localId, false) },
+                                onLowBalance = { t -> markBankCallOutcome(t.localId, false, "Insufficient balance (reported on bank call)") })
                             27 -> PaymentWaitingScreen(state.waitingTransactions, shareGuide, ::paste,
                                 ::details, toBank, ::back)
                             28 -> SettingsScreen(state, { picker.launch("image/*") }, { go(29) }, { go(30) },
