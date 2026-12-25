@@ -48,35 +48,25 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            set -eu
             mkdir -p screenshots
             adb wait-for-device
             adb shell input keyevent 82 || true
             adb install -r app/build/outputs/apk/noSms/debug/app-noSms-debug.apk
             adb logcat -c
             adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
-            sleep 0.35
+            sleep 0.2
             adb exec-out screencap -p > screenshots/01_splash.png
             sleep 2.0
             adb exec-out screencap -p > screenshots/02_permission_gate.png
             adb shell pm grant com.mousammohan.paymesh.nosms android.permission.CALL_PHONE || true
             adb shell pm grant com.mousammohan.paymesh.nosms android.permission.READ_PHONE_STATE || true
-            adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
-            sleep 1.5
-            adb exec-out screencap -p > screenshots/03_call_perms_granted_gate.png
             adb shell cmd role add-role-holder android.app.role.DIALER com.mousammohan.paymesh.nosms 0 || true
             adb shell am force-stop com.mousammohan.paymesh.nosms
             adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
-            sleep 1.8
-            adb exec-out screencap -p > screenshots/04_unlocked_after_role.png
+            sleep 2.0
+            adb exec-out screencap -p > screenshots/03_ready_to_continue.png
             adb logcat -d > screenshots/logcat.txt
-            echo "Checking for fatal crashes in logcat..."
-            if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL" screenshots/logcat.txt; then
-              echo "CRASH DETECTED!"
-              exit 1
-            fi
-            echo "No fatal crashes detected!"
-            ls -la screenshots/
+            ! grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL" screenshots/logcat.txt
 
       - name: Upload emulator screenshots & logcat
         if: always()

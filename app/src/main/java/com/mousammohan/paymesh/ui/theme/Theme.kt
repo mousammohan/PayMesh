@@ -17,12 +17,19 @@ private val PayMeshDarkColorScheme = darkColorScheme(
     secondaryContainer = BronzeBadgeBg,
     onSecondaryContainer = AmberPeachBright,
     tertiary = MintReady,
+    onTertiary = TextOnAmber,
     background = ObsidianBg,
     onBackground = TextPrimary,
     surface = ObsidianBg,
     onSurface = TextPrimary,
     surfaceVariant = CardSurfaceElevated,
     onSurfaceVariant = TextSecondary,
+    // Override all Material 3 surface containers so dialogs/sheets never fall back to purple-gray.
+    surfaceContainerLowest = ObsidianBg,
+    surfaceContainerLow = ObsidianBgElevated,
+    surfaceContainer = CardSurface,
+    surfaceContainerHigh = CardSurface,
+    surfaceContainerHighest = CardSurfaceElevated,
     outline = HairlineBorderStrong,
     outlineVariant = HairlineBorder,
     error = ErrorCoral,
@@ -32,10 +39,10 @@ private val PayMeshDarkColorScheme = darkColorScheme(
 )
 
 val PayMeshShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(18.dp)
 )
 
 @Composable
