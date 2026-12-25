@@ -110,7 +110,7 @@ val ButtonGradEnd = Color(0xFFF7944A)
 val SunsetCopperGlow = Color(0xFF8C481E)
 val SunsetTaupeGlow = Color(0xFF5D4635)
 
-/** Crisp, restrained press scale (140ms feel, zero rubbery bounce). */
+/** Crisp Apple-style press feedback (instant down, critically damped release). */
 @Composable
 fun Modifier.iosPressScale(
     interactionSource: MutableInteractionSource,
@@ -119,8 +119,12 @@ fun Modifier.iosPressScale(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
-        label = "pressScale"
+        animationSpec = if (pressed) {
+            tween(durationMillis = 90, easing = PayMeshMotion.EaseOut)
+        } else {
+            PayMeshMotion.fluidSpring()
+        },
+        label = "applePressScale"
     )
     return this.graphicsLayer {
         scaleX = scale
@@ -819,11 +823,20 @@ fun FloatingBottomNavBar(
             modifier = Modifier.fillMaxWidth().height(68.dp)
         ) {
             // Draw the pill behind the row so it never clips the raised scanner.
+            // Translucent Apple-style dark chrome with crisp top specular hairline
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF0C0907),
-                border = BorderStroke(1.dp, HairlineBorder)
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xE00C0907),
+                border = BorderStroke(
+                    width = 0.85.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.16f),
+                            HairlineBorder
+                        )
+                    )
+                )
             ) {}
             Row(
                 modifier = Modifier
@@ -895,19 +908,26 @@ private fun BottomNavItem(
     val interactionSource = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) AmberPeach else TextMuted,
+        animationSpec = tween(durationMillis = 180, easing = PayMeshMotion.EaseOut),
         label = "navItemColor"
     )
-    val iconSize by animateDpAsState(
-        targetValue = if (selected) 23.dp else 21.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "navIconSize"
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = PayMeshMotion.fluidSpring(),
+        label = "navPillAlpha"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.06f else 1f,
+        animationSpec = PayMeshMotion.fluidSpring(),
+        label = "navIconScale"
     )
 
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .iosPressScale(interactionSource, 0.92f)
-            .clip(RoundedCornerShape(20.dp))
+            .iosPressScale(interactionSource, 0.93f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(AmberPeach.copy(alpha = 0.12f * pillAlpha))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = false, radius = 28.dp),
@@ -925,7 +945,12 @@ private fun BottomNavItem(
             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
             contentDescription = tab.label,
             tint = contentColor,
-            modifier = Modifier.size(iconSize)
+            modifier = Modifier
+                .size(21.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(

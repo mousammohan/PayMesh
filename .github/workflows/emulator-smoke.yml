@@ -53,10 +53,10 @@ jobs:
             adb shell input keyevent 82 || true
             adb install -r app/build/outputs/apk/noSms/debug/app-noSms-debug.apk
             adb logcat -c
-            adb shell am start -W -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
-            sleep 0.2
-            adb exec-out screencap -p > screenshots/01_splash.png
-            sleep 2.0
+            adb shell am start -n com.mousammohan.paymesh.nosms/com.mousammohan.paymesh.MainActivity
+            sleep 0.9
+            adb exec-out screencap -p > screenshots/01_splash_logo.png
+            sleep 2.4
             adb exec-out screencap -p > screenshots/02_permission_gate.png
             adb shell pm grant com.mousammohan.paymesh.nosms android.permission.CALL_PHONE || true
             adb shell pm grant com.mousammohan.paymesh.nosms android.permission.READ_PHONE_STATE || true

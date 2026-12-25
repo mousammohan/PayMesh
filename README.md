@@ -1,15 +1,13 @@
-# PayMesh 1.0 for Android · Build 30 (Android 10–16)
+# PayMesh 1.0 for Android · Build 31 (Apple Fluid UI & Motion)
 
 PayMesh prepares UPI 123PAY payment details offline and places a bank voice call from Android after you tap **Continue**. It requires mobile signal only (no mobile data/Wi-Fi). **No `INTERNET` permission**, no sign-in, no accessibility service, no overlay, no wallet balance, and no PIN/OTP storage.
 
 > Distributed via **GitHub only** (no Google Play publish).
 
-## Download Build 30 APK (Android 10–16 / API 29–36)
+## Download Build 31 APK (Android 10–16 / API 29–36)
 
-- **Latest Build 30 APKs (GitHub Release — direct download):** [PayMesh Build 30 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build30)
-  - `PayMesh-nosms-debug.apk` (`com.mousammohan.paymesh.nosms`) — **recommended** (zero SMS permission)
-  - `PayMesh-voice-debug.apk` (`com.mousammohan.paymesh`) — separate package ID (auto SMS read disabled on Confirm)
-- **Previous Releases:** [Build 28](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build28) · [Build 25](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build25)
+- **Build 31 Branch / Review PR (awaiting merge approval):** branch `build-31-apple-motion`
+- **Previous Live Releases:** [Build 30](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build30) · [Build 28](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build28)
 - **GitHub Actions builds & unit-test reports:** [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml)
 
 ### Low Balance? How to Know

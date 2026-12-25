@@ -80,8 +80,8 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Settings", style = MaterialTheme.typography.headlineLarge)
-                    OfflineModeBadge(label = "No internet needed")
+                    Text("SETTINGS", style = MaterialTheme.typography.headlineLarge)
+                    OfflineModeBadge(label = "OFFLINE")
                 }
 
                 // Profile Card
@@ -165,7 +165,7 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Replay welcome pages", color = AmberPeach)
+                    Text("REPLAY WELCOME PAGES", color = AmberPeach, style = MaterialTheme.typography.labelLarge)
                 }
 
                 Text(

@@ -5,6 +5,15 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,12 +49,9 @@ fun PayMeshApp(openIntentId: String?, shared: String?, consumeNotification: () -
     var retry by remember { mutableIntStateOf(0) }
     var storageFailed by remember { mutableStateOf(false) }
 
-    // Step 1: Splash — logo only on #050403 (no border, no box, no frame, no extra text).
+    // Step 1: Splash — choreographed PayMesh logo animation only on #050403
+    // (no border, no box, no frame, no extra text).
     var splashHoldDone by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(500L)
-        splashHoldDone = true
-    }
 
     // Read the store before starting either collector. A failed read must not
     // launch a second failing coroutine or overwrite encrypted payment data.
@@ -63,32 +69,45 @@ fun PayMeshApp(openIntentId: String?, shared: String?, consumeNotification: () -
     }
 
     val loaded = initial
-    if (loaded == null || (!splashHoldDone && !storageFailed)) {
-        PayMeshTheme {
-            androidx.compose.material3.Surface(
-                Modifier.fillMaxSize(),
-                color = com.mousammohan.paymesh.ui.theme.ObsidianBg
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (storageFailed) {
-                        Column(
-                            Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
-                        ) {
-                            PayMeshLogoMark(size = 72.dp)
-                            Text("Cannot open local payment data. Check free space and try again. " +
-                                "Do not clear app data or repeat a payment without checking your bank.")
-                            Button(onClick = { retry++ }) { Text("Try again") }
+    val showSplash = loaded == null || (!splashHoldDone && !storageFailed)
+    PayMeshTheme {
+        AnimatedContent(
+            targetState = showSplash,
+            transitionSpec = {
+                fadeIn(tween(240, easing = PayMeshMotion.EaseOut)) togetherWith
+                    fadeOut(tween(200, easing = PayMeshMotion.EaseOut))
+            },
+            label = "splashToApp"
+        ) { onSplash ->
+            if (onSplash) {
+                androidx.compose.material3.Surface(
+                    Modifier.fillMaxSize(),
+                    color = com.mousammohan.paymesh.ui.theme.ObsidianBg
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (storageFailed) {
+                            Column(
+                                Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+                            ) {
+                                PayMeshLogoMark(size = 72.dp)
+                                Text("Cannot open local payment data. Check free space and try again. " +
+                                    "Do not clear app data or repeat a payment without checking your bank.")
+                                Button(onClick = { retry++ }) { Text("TRY AGAIN") }
+                            }
+                        } else {
+                            PayMeshAnimatedLogoMark(
+                                size = 104.dp,
+                                onAnimationComplete = { splashHoldDone = true }
+                            )
                         }
-                    } else {
-                        PayMeshLogoMark(size = 88.dp)
                     }
                 }
+            } else if (loaded != null) {
+                LiveScreens(repo, loaded, openIntentId, shared, consumeNotification, dismissShare)
             }
         }
-    } else {
-        LiveScreens(repo, loaded, openIntentId, shared, consumeNotification, dismissShare)
     }
 }
 @Composable
@@ -247,12 +266,19 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
     var watcher by remember { mutableStateOf<CallStateWatcher?>(null) }
     fun stopWatch() { watcher?.stop(); watcher = null }
     DisposableEffect(Unit) { onDispose { stopWatch() } }
+    var navDirection by remember { mutableIntStateOf(0) } // 1 = forward, -1 = back, 0 = tab crossfade
+    val reduceMotion = rememberReduceMotion()
     fun go(next: Int) {
-        if (next != route) { stack.add(route); route = next }
+        if (next != route) {
+            navDirection = 1
+            stack.add(route)
+            route = next
+        }
     }
     fun root(next: Int = 9) {
         stopWatch()
-
+        val tabs = setOf(9, 25, 28)
+        navDirection = if (route in tabs && next in tabs) 0 else -1
         stack.clear()
         if (next != 9) stack.add(9)
         route = next
@@ -266,6 +292,7 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         }
         if (route == 6) carrier = prefs.carrier
         if (route == 8 || route == 16) stopWatch()
+        navDirection = -1
         if (route in listOf(16, 17, 21)) root()
         else if (stack.isNotEmpty()) route = stack.removeAt(stack.lastIndex)
         else if (route != 1) root()
@@ -466,8 +493,27 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
         CompositionLocalProvider(LocalPhoto provides photo) {
             PayMeshBackground {
                 Box(Modifier.fillMaxSize().testTag("screen_" + route.toString().padStart(2, '0'))) {
-                    key(route) {
-                        when (route) {
+                    AnimatedContent(
+                        targetState = route,
+                        transitionSpec = {
+                            if (reduceMotion || navDirection == 0) {
+                                fadeIn(tween(180, easing = PayMeshMotion.EaseOut)) togetherWith
+                                    fadeOut(tween(140, easing = PayMeshMotion.EaseOut))
+                            } else if (navDirection > 0) {
+                                (fadeIn(tween(240, easing = PayMeshMotion.EaseOut)) +
+                                    slideInHorizontally(tween(280, easing = PayMeshMotion.EaseOut)) { (it * 0.06f).toInt() }) togetherWith
+                                    (fadeOut(tween(180, easing = PayMeshMotion.EaseOut)) +
+                                        slideOutHorizontally(tween(220, easing = PayMeshMotion.EaseOut)) { -(it * 0.03f).toInt() })
+                            } else {
+                                (fadeIn(tween(220, easing = PayMeshMotion.EaseOut)) +
+                                    slideInHorizontally(tween(260, easing = PayMeshMotion.EaseOut)) { -(it * 0.05f).toInt() }) togetherWith
+                                    (fadeOut(tween(180, easing = PayMeshMotion.EaseOut)) +
+                                        slideOutHorizontally(tween(220, easing = PayMeshMotion.EaseOut)) { (it * 0.04f).toInt() })
+                            }
+                        },
+                        label = "paymeshRouteTransition"
+                    ) { targetRoute ->
+                        when (targetRoute) {
                             1 -> OnboardingScreen(state, { _, _ -> go(6) })
                             6 -> SetupBankCarrierScreen(bank, carrier, { carrier = it },
                                 { name, _, _, network -> bankPicked(name, network) }, { go(22) }, ::back)
