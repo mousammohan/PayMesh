@@ -3,6 +3,11 @@ package com.mousammohan.paymesh.ui.screens
 import com.mousammohan.paymesh.telephony.CallControls
 import com.mousammohan.paymesh.telephony.CallUiState
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -546,22 +551,19 @@ fun PayingPopupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
         ) {
-            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.fillMaxSize(), color = AmberPeach,
-                    strokeWidth = 3.5.dp, trackColor = BronzeBadgeBg
-                )
-                com.mousammohan.paymesh.ui.components.PayMeshLogoMark(size = 48.dp)
-            }
+            com.mousammohan.paymesh.ui.components.PayMeshProcessingOrb(size = 108.dp)
 
             Text(
                 text = when {
-                    ringing -> if (callState.autoAnswered) "Bank callback connected" else "Incoming call"
-                    held -> "Call on hold"
-                    showKeypad -> "Generic keypad"
-                    else -> "Processing"
+                    ringing -> if (callState.autoAnswered) "CALLBACK CONNECTED" else "INCOMING CALL"
+                    held -> "CALL ON HOLD"
+                    showKeypad -> "KEYPAD"
+                    else -> "PROCESSING"
                 },
-                style = MaterialTheme.typography.headlineLarge.copy(fontFamily = PlusJakartaSans),
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = PlusJakartaSans,
+                    letterSpacing = (-0.2).sp
+                ),
                 textAlign = TextAlign.Center
             )
 
@@ -644,65 +646,82 @@ fun PayingPopupScreen(
             } else if (held) {
                 PayMeshCapsuleButton(label = "Resume call", onClick = { controller.act(callState.id, "resume") })
             } else if (active) {
-                // Step 10: Reveal generic keypad ONLY when user taps this explicit button
-                if (!showKeypad) {
-                    PayMeshCapsuleButton(
-                        label = "Bank is asking for UPI PIN",
-                        onClick = {
-                            com.mousammohan.paymesh.telephony.PaymentCallAssist.stop()
-                            showKeypad = true
-                        },
-                        testTag = "open_generic_keypad_button"
-                    )
-                    if (!callState.speaker || callState.muted) {
-                        PayMeshOutlinedPillButton(
-                            label = "Turn speaker ON & raise volume",
-                            onClick = { controller.ensureSpeakerAndVolume(callState.id) },
-                            height = 46.dp
-                        )
-                    }
-                } else {
-                    // Generic 0-9 * # keypad — zero display, zero dots, zero count, zero logging/storage.
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf("123", "456", "789", "*0#").forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { key ->
-                                    androidx.compose.material3.FilledTonalButton(
-                                        onClick = { controller.tap(callState.id, key) },
-                                        enabled = !callState.toneBusy && !assist.filling,
-                                        modifier = Modifier.weight(1f).height(58.dp),
-                                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = com.mousammohan.paymesh.ui.theme.CardSurfaceElevated,
-                                            contentColor = AmberPeach
-                                        )
-                                    ) {
-                                        Text(key.toString(), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans))
+                // Step 10: Reveal generic keypad smoothly ONLY when user taps this explicit button
+                AnimatedContent(
+                    targetState = showKeypad,
+                    transitionSpec = {
+                        (fadeIn(tween(200, easing = com.mousammohan.paymesh.ui.components.PayMeshMotion.EaseOut)) +
+                            scaleIn(tween(220, easing = com.mousammohan.paymesh.ui.components.PayMeshMotion.EaseOut), initialScale = 0.96f)) togetherWith
+                            fadeOut(tween(150, easing = com.mousammohan.paymesh.ui.components.PayMeshMotion.EaseOut))
+                    },
+                    label = "processingToKeypad"
+                ) { keypadOpen ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (!keypadOpen) {
+                            PayMeshCapsuleButton(
+                                label = "BANK IS ASKING FOR UPI PIN",
+                                onClick = {
+                                    com.mousammohan.paymesh.telephony.PaymentCallAssist.stop()
+                                    showKeypad = true
+                                },
+                                testTag = "open_generic_keypad_button"
+                            )
+                            if (!callState.speaker || callState.muted) {
+                                PayMeshOutlinedPillButton(
+                                    label = "SPEAKER ON & RAISE VOLUME",
+                                    onClick = { controller.ensureSpeakerAndVolume(callState.id) },
+                                    height = 46.dp
+                                )
+                            }
+                        } else {
+                            // Generic 0-9 * # keypad — zero display, zero dots, zero count, zero logging/storage.
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf("123", "456", "789", "*0#").forEach { row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        row.forEach { key ->
+                                            androidx.compose.material3.FilledTonalButton(
+                                                onClick = { controller.tap(callState.id, key) },
+                                                enabled = !callState.toneBusy && !assist.filling,
+                                                modifier = Modifier.weight(1f).height(58.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                                    containerColor = com.mousammohan.paymesh.ui.theme.CardSurfaceElevated,
+                                                    contentColor = AmberPeach
+                                                )
+                                            ) {
+                                                Text(key.toString(), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans))
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.AssistChip(
+                                    enabled = !callState.toneBusy,
+                                    onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, null, menuOnly = true) },
+                                    label = { Text("SEND 1") }
+                                )
+                                androidx.compose.material3.AssistChip(
+                                    enabled = !callState.toneBusy,
+                                    onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, true) },
+                                    label = { Text("SEND MOBILE") }
+                                )
+                                androidx.compose.material3.AssistChip(
+                                    enabled = !callState.toneBusy,
+                                    onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, false) },
+                                    label = { Text("SEND AMOUNT") }
+                                )
+                            }
+                            PayMeshOutlinedPillButton(label = "HIDE KEYPAD", onClick = { showKeypad = false }, height = 46.dp)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.AssistChip(
-                            enabled = !callState.toneBusy,
-                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, null, menuOnly = true) },
-                            label = { Text("Send 1") }
-                        )
-                        androidx.compose.material3.AssistChip(
-                            enabled = !callState.toneBusy,
-                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, true) },
-                            label = { Text("Send Mobile") }
-                        )
-                        androidx.compose.material3.AssistChip(
-                            enabled = !callState.toneBusy,
-                            onClick = { com.mousammohan.paymesh.telephony.PaymentCallAssist.run(callState.id, false) },
-                            label = { Text("Send Amount") }
-                        )
-                    }
-                    PayMeshOutlinedPillButton(label = "Hide keypad", onClick = { showKeypad = false }, height = 46.dp)
                 }
                 PayMeshOutlinedPillButton(
-                    label = "End call",
+                    label = "END CALL",
                     onClick = { controller.act(callState.id, "end") },
                     textColor = ErrorCoral,
                     borderColor = ErrorCoral.copy(alpha = 0.5f),
@@ -817,17 +836,7 @@ fun PaymentSuccessScreen(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .scale(scale)
-                    .size(88.dp)
-                    .clip(CircleShape)
-                    .background(MintPillBg)
-                    .border(2.dp, MintPillBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Check, contentDescription = "Bank SMS matched", tint = MintReady, modifier = Modifier.size(42.dp))
-            }
+            com.mousammohan.paymesh.ui.components.PayMeshSuccessCheckmark(size = 88.dp)
             Spacer(modifier = Modifier.height(20.dp))
             Text("Verify the debit in your bank statement.", color = TextSecondary)
             Text(

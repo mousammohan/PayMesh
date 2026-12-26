@@ -62,10 +62,10 @@ import com.mousammohan.paymesh.ui.theme.TextSecondary
 import com.mousammohan.paymesh.ui.viewmodel.PayMeshUiState
 
 enum class HistoryFilter(val label: String) {
-    ALL("All"),
-    PAID("Paid"),
-    WAITING("Waiting"),
-    FAILED("Failed")
+    ALL("ALL"),
+    PAID("PAID"),
+    WAITING("WAITING"),
+    FAILED("FAILED")
 }
 
 @Composable
@@ -124,7 +124,7 @@ fun HistoryScreen(
                 ) {
                     Column {
                         Text(
-                            text = "History",
+                            text = "HISTORY",
                             style = MaterialTheme.typography.headlineLarge
                         )
                         Text(
