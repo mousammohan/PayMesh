@@ -5,6 +5,7 @@ import com.mousammohan.paymesh.telephony.ToneDuration
 import com.mousammohan.paymesh.domain.Rails
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.ui.components.DarkBorderedCard
 import com.mousammohan.paymesh.ui.components.PayMeshLogoMark
 import com.mousammohan.paymesh.ui.theme.AmberPeach
@@ -219,12 +222,40 @@ fun SecurityPrivacyScreen(
     modifier: Modifier = Modifier
 ) {
     SettingsSubScaffold(title = "Security & privacy", onBackClick = onBackClick, modifier = modifier) {
-        DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrivacyBullet(Icons.Filled.Shield, "Your bank holds all money", "PayMesh is never a wallet and never stores funds.")
-                PrivacyBullet(Icons.Filled.Lock, "UPI PIN stays with your bank", "PayMesh never asks for, sees, or stores your PIN.")
-                PrivacyBullet(Icons.Filled.SignalCellularAlt, "Zero internet & no accessibility", "No internet permission and no accessibility service.")
+        // Stitch 30: Lavender Bento Security Shield Hero Card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(com.mousammohan.paymesh.ui.theme.BentoLavender)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(shape = RoundedCornerShape(50), color = com.mousammohan.paymesh.ui.theme.BentoInk) {
+                Text(
+                    text = "SECURITY GUARANTEES",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        color = com.mousammohan.paymesh.ui.theme.BentoCream
+                    ),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
             }
+            Text(
+                text = "Your bank holds all money",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    color = com.mousammohan.paymesh.ui.theme.BentoInk
+                )
+            )
+            Text(
+                text = "No INTERNET permission · No PIN or OTP stored · No accessibility service · No auto SMS read · ₹4,999 safety cap.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.85f)
+                )
+            )
         }
 
         DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
@@ -266,11 +297,11 @@ fun SecurityPrivacyScreen(
             onClick = onClearHistory,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(50),
-            border = BorderStroke(1.dp, HairlineBorder)
+            border = BorderStroke(1.dp, com.mousammohan.paymesh.ui.theme.BentoCoral.copy(alpha = 0.65f))
         ) {
-            Icon(Icons.Filled.RestartAlt, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.RestartAlt, contentDescription = null, tint = com.mousammohan.paymesh.ui.theme.BentoCoral, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Clear payment history", color = TextSecondary)
+            Text("Clear payment history", color = com.mousammohan.paymesh.ui.theme.BentoCoral)
         }
     }
 }

@@ -159,15 +159,28 @@ fun BankSelectionScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val badgeColors = listOf(
+                            com.mousammohan.paymesh.ui.theme.AmberPeach,
+                            com.mousammohan.paymesh.ui.theme.BentoSky,
+                            com.mousammohan.paymesh.ui.theme.BentoLavender,
+                            com.mousammohan.paymesh.ui.theme.BentoMint
+                        )
+                        val badgeBg = badgeColors[kotlin.math.abs(bank.code.hashCode()) % badgeColors.size]
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(BronzeBadgeBg)
-                                .border(1.dp, BronzeBadgeBorder, RoundedCornerShape(12.dp)),
+                                .clip(CircleShape)
+                                .background(badgeBg),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.AccountBalance, contentDescription = bank.name, tint = AmberPeach, modifier = Modifier.size(20.dp))
+                            Text(
+                                text = bank.code.take(2).uppercase(),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                )
+                            )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -219,25 +232,53 @@ fun BalanceCheckScreen(
                 }
             }
 
-            Text(
-                text = "123PAY BALANCE CHECK",
-                style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach, letterSpacing = 1.0.sp)
-            )
-            Text(
-                text = "Check real balance with your bank",
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
-            )
-            Text(
-                text = "PayMesh has no internet and never shows a fake balance. Call your bank’s 123PAY number and choose Balance / Mini Statement. If balance is low during a payment, the bank call declines before debiting.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
-            )
-            Text(
-                text = (activeAccount?.shortChipLabel ?: "SELECT BANK").uppercase(),
-                style = MaterialTheme.typography.labelMedium.copy(color = AmberPeach)
-            )
+            // Stitch 22: Solid Sky Bento Hero Card for Balance Check
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(com.mousammohan.paymesh.ui.theme.BentoSky)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(50), color = com.mousammohan.paymesh.ui.theme.BentoInk) {
+                    Text(
+                        text = "123PAY BALANCE CHECK",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            color = com.mousammohan.paymesh.ui.theme.BentoCream
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+                Text(
+                    text = "Check real balance with your bank",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                    )
+                )
+                Text(
+                    text = "PayMesh has no internet and never shows a fake balance. Call your bank’s 123PAY number and choose Balance / Mini Statement.",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.82f)
+                    )
+                )
+                Surface(shape = RoundedCornerShape(50), color = com.mousammohan.paymesh.ui.theme.BentoCream) {
+                    Text(
+                        text = (activeAccount?.shortChipLabel ?: "SELECT BANK").uppercase(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = com.mousammohan.paymesh.ui.theme.BentoInk
+                        ),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
 
-            com.mousammohan.paymesh.ui.components.PayMeshCapsuleButton(label = "CALL BANK FOR BALANCE", onClick = onResultReady)
+            com.mousammohan.paymesh.ui.components.PayMeshCapsuleButton(label = "Call to check balance", onClick = onResultReady)
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedButton(
                 onClick = onCancelClick,
@@ -273,13 +314,37 @@ fun BalanceResultScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text("Check the bank response", style = MaterialTheme.typography.headlineSmall)
-            DarkBorderedCard(cornerRadius = 18.dp, backgroundColor = CardSurface) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(com.mousammohan.paymesh.ui.theme.BentoCream)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(50), color = com.mousammohan.paymesh.ui.theme.BentoSky) {
+                    Text(
+                        text = "BANK VOICE RESPONSE",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            color = com.mousammohan.paymesh.ui.theme.BentoInk
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
                 Text(
-                    text = "Only your bank can display the balance. The mini statement here shows activity recorded on this device.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                    modifier = Modifier.padding(16.dp)
+                    text = "Check the bank response",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                    )
+                )
+                Text(
+                    text = "Only your bank can display or speak your real balance. The mini statement in PayMesh shows activity recorded on this device.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.78f)
+                    )
                 )
             }
 
