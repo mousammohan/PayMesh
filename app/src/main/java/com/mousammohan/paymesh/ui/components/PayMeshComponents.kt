@@ -176,7 +176,7 @@ fun PayMeshBackButton(
     }
 }
 
-/** Flat matte primary CTA button (#F7944A solid, zero glow halo, crisp press feedback). */
+/** Signature PayMesh Bento capsule CTA (56dp pill, Amber-Peach gradient, circular dark arrow badge). */
 @Composable
 fun PayMeshCapsuleButton(
     label: String,
@@ -188,14 +188,19 @@ fun PayMeshCapsuleButton(
 ) {
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(50)
+    val bgBrush = if (enabled) {
+        Brush.horizontalGradient(listOf(ButtonGradStart, ButtonGradEnd))
+    } else {
+        Brush.horizontalGradient(listOf(Color(0xFF1B1815), Color(0xFF1B1815)))
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(56.dp)
             .iosPressScale(interactionSource, 0.97f)
             .clip(shape)
-            .background(if (enabled) AmberPeach else Color(0xFF28201A))
+            .background(bgBrush)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -205,7 +210,7 @@ fun PayMeshCapsuleButton(
                     onClick()
                 }
             )
-            .padding(start = 20.dp, end = if (showArrow) 10.dp else 20.dp)
+            .padding(start = 24.dp, end = if (showArrow) 10.dp else 24.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
@@ -219,8 +224,8 @@ fun PayMeshCapsuleButton(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    letterSpacing = 0.1.sp,
+                    fontSize = 15.5.sp,
+                    letterSpacing = (-0.1).sp,
                     color = if (enabled) TextOnAmber else TextMuted
                 ),
                 maxLines = 1,
@@ -229,15 +234,15 @@ fun PayMeshCapsuleButton(
             if (showArrow) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (enabled) ObsidianBg else Color(0xFF1A1410)),
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (enabled) Color(0xFF120E0B) else Color(0xFF24201C)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = label,
-                        tint = if (enabled) AmberPeach else TextMuted,
+                        tint = if (enabled) Color(0xFFF6EFE7) else TextMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -246,7 +251,7 @@ fun PayMeshCapsuleButton(
     }
 }
 
-/** Secondary flat matte dark button with crisp 1dp hairline border. */
+/** Secondary Bento pill button with crisp 1dp hairline border. */
 @Composable
 fun PayMeshOutlinedPillButton(
     label: String,
@@ -255,7 +260,7 @@ fun PayMeshOutlinedPillButton(
     textColor: Color = TextPrimary,
     borderColor: Color = HairlineBorderStrong,
     backgroundColor: Color = CardSurface,
-    height: Dp = 50.dp,
+    height: Dp = 52.dp,
     testTag: String = "outlined_pill_button"
 ) {
     val haptics = LocalHapticFeedback.current
@@ -271,11 +276,11 @@ fun PayMeshOutlinedPillButton(
             .height(height)
             .iosPressScale(interactionSource, 0.97f)
             .testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(50),
         color = backgroundColor,
         border = BorderStroke(1.dp, borderColor)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 20.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall.copy(
@@ -309,72 +314,59 @@ fun PayMeshBackground(
 @Composable
 fun PayMeshLogoMark(
     modifier: Modifier = Modifier,
-    size: Dp = 38.dp
+    size: Dp = 36.dp
 ) {
-    // Icon only: exact 6-node PayMesh mesh mark, no border, no box, no frame.
+    // Icon only: Bold Voice P mark — NO text, NO border, NO box, NO frame.
     Canvas(modifier = modifier.size(size)) {
-        val cx = this.size.width / 2f
-        val cy = this.size.height / 2f
-        val center = Offset(cx, cy)
-        val outerR = this.size.minDimension * 0.39f
-        val nodeR = this.size.minDimension * 0.088f
-        val spokeW = this.size.minDimension * 0.07f
-        val webW = this.size.minDimension * 0.055f
+        val s = this.size.minDimension / 108f
+        val ox = (this.size.width - 108f * s) / 2f - 4f * s
+        val oy = (this.size.height - 108f * s) / 2f
 
-        val nodes = List(6) { i ->
-            val angle = (i * 60.0 - 90.0) * PI / 180.0
-            Offset(
-                x = cx + (outerR * cos(angle)).toFloat(),
-                y = cy + (outerR * sin(angle)).toFloat()
-            )
+        val pPath = androidx.compose.ui.graphics.Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            moveTo(ox + 26f * s, oy + 38f * s)
+            cubicTo(ox + 26f * s, oy + 34.4f * s, ox + 28.9f * s, oy + 31.5f * s, ox + 32.5f * s, oy + 31.5f * s)
+            lineTo(ox + 51.5f * s, oy + 31.5f * s)
+            cubicTo(ox + 65.5f * s, oy + 31.5f * s, ox + 75.5f * s, oy + 41.2f * s, ox + 75.5f * s, oy + 54.4f * s)
+            cubicTo(ox + 75.5f * s, oy + 67.6f * s, ox + 65.5f * s, oy + 76.8f * s, ox + 51.5f * s, oy + 76.8f * s)
+            lineTo(ox + 39.2f * s, oy + 76.8f * s)
+            lineTo(ox + 39.2f * s, oy + 91.5f * s)
+            cubicTo(ox + 39.2f * s, oy + 93.7f * s, ox + 37.4f * s, oy + 95.5f * s, ox + 35.2f * s, oy + 95.5f * s)
+            lineTo(ox + 30.0f * s, oy + 95.5f * s)
+            cubicTo(ox + 27.8f * s, oy + 95.5f * s, ox + 26.0f * s, oy + 93.7f * s, ox + 26.0f * s, oy + 91.5f * s)
+            close()
+            moveTo(ox + 39.2f * s, oy + 43.2f * s)
+            lineTo(ox + 39.2f * s, oy + 65.2f * s)
+            lineTo(ox + 50.8f * s, oy + 65.2f * s)
+            cubicTo(ox + 58.2f * s, oy + 65.2f * s, ox + 63.0f * s, oy + 60.8f * s, ox + 63.0f * s, oy + 54.2f * s)
+            cubicTo(ox + 63.0f * s, oy + 47.6f * s, ox + 58.2f * s, oy + 43.2f * s, ox + 50.8f * s, oy + 43.2f * s)
+            close()
         }
-        // Subtle hex perimeter segments for the exact mesh silhouette
-        for (i in 0 until 6) {
-            val next = nodes[(i + 1) % 6]
-            val mid = Offset(
-                (nodes[i].x + next.x) * 0.5f,
-                (nodes[i].y + next.y) * 0.5f
-            )
-            // Pull midpoint slightly inward toward center for the signature hex-star shape
-            val innerMid = Offset(
-                mid.x + (cx - mid.x) * 0.24f,
-                mid.y + (cy - mid.y) * 0.24f
-            )
-            drawLine(
-                color = AmberPeach,
-                start = nodes[i],
-                end = innerMid,
-                strokeWidth = webW,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = AmberPeach,
-                start = innerMid,
-                end = next,
-                strokeWidth = webW,
-                cap = StrokeCap.Round
-            )
-        }
-        // Six spokes from hub to outer nodes
-        nodes.forEachIndexed { idx, pt ->
-            drawLine(
-                color = AmberPeach,
-                start = center,
-                end = pt,
-                strokeWidth = spokeW,
-                cap = StrokeCap.Round
-            )
-            drawCircle(
-                color = if (idx == 1 || idx == 4) Color(0xFFFAB888) else AmberPeach,
-                radius = nodeR,
-                center = pt
-            )
-        }
-        // Solid center hub
+        drawPath(pPath, color = AmberPeach)
         drawCircle(
+            color = AmberPeachBright,
+            radius = 7.4f * s,
+            center = Offset(ox + 50.2f * s, oy + 54.2f * s)
+        )
+        val rIn = 27.5f * s
+        drawArc(
+            color = AmberPeachBright,
+            startAngle = -90f,
+            sweepAngle = 92f,
+            useCenter = false,
+            topLeft = Offset(ox + 52f * s - rIn, oy + 54f * s - rIn),
+            size = androidx.compose.ui.geometry.Size(rIn * 2f, rIn * 2f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 6.8f * s, cap = StrokeCap.Round)
+        )
+        val rOut = 39.2f * s
+        drawArc(
             color = AmberPeach,
-            radius = nodeR * 1.48f,
-            center = center
+            startAngle = -90f,
+            sweepAngle = 92f,
+            useCenter = false,
+            topLeft = Offset(ox + 52f * s - rOut, oy + 54f * s - rOut),
+            size = androidx.compose.ui.geometry.Size(rOut * 2f, rOut * 2f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 6.8f * s, cap = StrokeCap.Round)
         )
     }
 }
@@ -510,19 +502,22 @@ fun HeroBalanceCard(
     onRefreshClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = cardShape,
-        color = CardSurface,
-        border = BorderStroke(1.dp, HairlineBorder)
+    val cardShape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFFFCE4CF), Color(0xFFFAB888), Color(0xFFF7944A)),
+                    start = Offset(0f, 0f),
+                    end = Offset(900f, 520f)
+                )
+            )
+            .padding(horizontal = 20.dp, vertical = 20.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp)
-        ) {
-            // Top Row: Bank/SIM Selector + LOCAL badge
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Top Row: Dark Bank/SIM pill selector + dark LOCAL badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -533,28 +528,22 @@ fun HeroBalanceCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("account_switcher_pill"),
-                    shape = RoundedCornerShape(10.dp),
-                    color = ObsidianBg,
-                    border = BorderStroke(1.dp, HairlineBorderStrong)
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF120E0B)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.AccountBalance,
-                            contentDescription = "Selected bank account",
-                            tint = AmberPeach,
-                            modifier = Modifier.size(15.dp)
-                        )
                         Text(
                             text = bankShortLabel.uppercase(),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                color = TextPrimary
+                                fontSize = 11.5.sp,
+                                letterSpacing = 0.4.sp,
+                                color = Color(0xFFF6EFE7)
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -562,7 +551,7 @@ fun HeroBalanceCard(
                         Icon(
                             imageVector = Icons.Filled.KeyboardArrowDown,
                             contentDescription = "Switch account",
-                            tint = TextSecondary,
+                            tint = Color(0xFFF6EFE7),
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -570,21 +559,34 @@ fun HeroBalanceCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                ReadyStatusPill(
-                    label = "LOCAL",
-                    isRefreshing = isRefreshing
-                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF120E0B)
+                ) {
+                    Text(
+                        text = if (isRefreshing) "SYNCING" else "LOCAL",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = Color(0xFFF6EFE7)
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "RECORDED THIS WEEK",
-                style = MaterialTheme.typography.labelSmall.copy(
+                text = "Recorded this week",
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = InterFamily,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.0.sp,
-                    color = TextMuted
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    letterSpacing = 0.sp,
+                    color = Color(0xFF120E0B).copy(alpha = 0.78f)
                 )
             )
 
@@ -595,32 +597,18 @@ fun HeroBalanceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = if (isMasked) "₹••,•••" else wholeAmount,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 36.sp,
-                            letterSpacing = (-1.0).sp,
-                            fontFeatureSettings = "tnum",
-                            color = TextPrimary
-                        ),
-                        maxLines = 1
-                    )
-                    Text(
-                        text = if (isMasked) ".••" else decimalAmount,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 19.sp,
-                            fontFeatureSettings = "tnum",
-                            color = TextMuted
-                        ),
-                        modifier = Modifier.padding(bottom = 4.dp, start = 1.dp),
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    text = if (isMasked) "₹•••" else wholeAmount,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 36.sp,
+                        letterSpacing = (-1.1).sp,
+                        fontFeatureSettings = "tnum",
+                        color = Color(0xFF120E0B)
+                    ),
+                    maxLines = 1
+                )
 
                 Surface(
                     onClick = onRefreshClick,
@@ -628,28 +616,28 @@ fun HeroBalanceCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("refresh_balance_button"),
-                    shape = RoundedCornerShape(10.dp),
-                    color = BronzeBadgeBg,
-                    border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.5f))
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF120E0B)
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isRefreshing) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
-                                color = AmberPeach,
+                                color = Color(0xFFF6EFE7),
                                 strokeWidth = 2.dp
                             )
                         } else {
                             Text(
-                                text = "CHECK BALANCE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = PlusJakartaSans,
-                                    color = AmberPeach,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.7.sp
+                                text = "Check balance",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = InterFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp,
+                                    letterSpacing = 0.sp,
+                                    color = Color(0xFFF6EFE7)
                                 )
                             )
                         }
@@ -663,13 +651,13 @@ fun HeroBalanceCard(
 @Composable
 fun DarkBorderedCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 22.dp,
     backgroundColor: Color = CardSurface,
     borderColor: Color = HairlineBorder,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius.coerceAtMost(18.dp))
+    val shape = RoundedCornerShape(cornerRadius)
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
@@ -799,7 +787,7 @@ enum class PayMeshTab(
 ) {
     HOME("home", "Home", Icons.Filled.Home, Icons.Outlined.Home),
     HISTORY("history", "History", Icons.Filled.History, Icons.Outlined.History),
-
+    BALANCE("balance", "Balance", Icons.Filled.AccountBalance, Icons.Filled.AccountBalance),
     SETTINGS("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
@@ -820,28 +808,21 @@ fun FloatingBottomNavBar(
         contentAlignment = Alignment.Center
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().height(68.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(66.dp)
         ) {
-            // Draw the pill behind the row so it never clips the raised scanner.
-            // Translucent Apple-style dark chrome with crisp top specular hairline
+            // Pill bar behind row so raised circular QR FAB never clips.
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xE00C0907),
-                border = BorderStroke(
-                    width = 0.85.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.16f),
-                            HairlineBorder
-                        )
-                    )
-                )
+                shape = RoundedCornerShape(36.dp),
+                color = Color(0xFF141210),
+                border = BorderStroke(1.dp, HairlineBorder)
             ) {}
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
@@ -858,12 +839,13 @@ fun FloatingBottomNavBar(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Solid flat amber QR action (zero halo glow)
+                // Dead-center raised circular Amber QR scan FAB (matches Stitch 08/24/27).
                 Box(
                     modifier = Modifier
-                        .offset(y = (-10).dp).iosPressScale(scanInteraction, 0.93f)
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .offset(y = (-12).dp)
+                        .iosPressScale(scanInteraction, 0.92f)
+                        .size(56.dp)
+                        .clip(CircleShape)
                         .background(AmberPeach)
                         .clickable(
                             interactionSource = scanInteraction,
@@ -880,12 +862,17 @@ fun FloatingBottomNavBar(
                     Icon(
                         imageVector = Icons.Filled.QrCodeScanner,
                         contentDescription = "Scan QR",
-                        tint = TextOnAmber,
-                        modifier = Modifier.size(24.dp)
+                        tint = Color(0xFF120E0B),
+                        modifier = Modifier.size(25.dp)
                     )
                 }
 
-
+                BottomNavItem(
+                    tab = PayMeshTab.BALANCE,
+                    selected = currentRoute == PayMeshTab.BALANCE.route,
+                    onClick = { onNavigate(PayMeshTab.BALANCE.route) },
+                    modifier = Modifier.weight(1f)
+                )
                 BottomNavItem(
                     tab = PayMeshTab.SETTINGS,
                     selected = currentRoute == PayMeshTab.SETTINGS.route,
@@ -908,13 +895,8 @@ private fun BottomNavItem(
     val interactionSource = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) AmberPeach else TextMuted,
-        animationSpec = tween(durationMillis = 180, easing = PayMeshMotion.EaseOut),
+        animationSpec = tween(durationMillis = 160, easing = PayMeshMotion.EaseOut),
         label = "navItemColor"
-    )
-    val pillAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = PayMeshMotion.fluidSpring(),
-        label = "navPillAlpha"
     )
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1.06f else 1f,
@@ -926,11 +908,10 @@ private fun BottomNavItem(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .iosPressScale(interactionSource, 0.93f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AmberPeach.copy(alpha = 0.12f * pillAlpha))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = false, radius = 28.dp),
+                indication = ripple(bounded = false, radius = 26.dp),
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
@@ -946,7 +927,7 @@ private fun BottomNavItem(
             contentDescription = tab.label,
             tint = contentColor,
             modifier = Modifier
-                .size(21.dp)
+                .size(20.dp)
                 .graphicsLayer {
                     scaleX = iconScale
                     scaleY = iconScale
@@ -954,12 +935,12 @@ private fun BottomNavItem(
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = tab.label.uppercase(),
+            text = tab.label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFamily,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                fontSize = 10.sp,
-                letterSpacing = 0.7.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 10.5.sp,
+                letterSpacing = 0.sp,
                 color = contentColor
             ),
             maxLines = 1
@@ -1032,6 +1013,118 @@ fun SectionDotLegend(
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary
         )
+    }
+}
+
+/**
+ * Rounded vertical bar chart matching Stitch 08 (striped Amber peak on dark card)
+ * and Stitch 24 (solid black peak with floating amount pill on Amber card).
+ */
+@Composable
+fun BentoWeeklyBarChart(
+    dayValues: List<Long>,
+    dayLabels: List<String>,
+    peakDayIndex: Int,
+    onAmberCard: Boolean,
+    modifier: Modifier = Modifier,
+    selectedDayIndex: Int? = null,
+    peakPillText: String? = null,
+    onDayClick: ((Int) -> Unit)? = null
+) {
+    val activeIdx = selectedDayIndex ?: peakDayIndex
+    val maxVal = (dayValues.maxOrNull() ?: 1L).coerceAtLeast(1L)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(if (peakPillText != null) 136.dp else 98.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        dayValues.forEachIndexed { index, raw ->
+            val ratio = (raw.toFloat() / maxVal.toFloat()).coerceIn(0.18f, 1f)
+            val isPeak = index == activeIdx
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .let {
+                        if (onDayClick != null) {
+                            it
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onDayClick(index) }
+                        } else it
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                if (isPeak && peakPillText != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF120E0B)
+                    ) {
+                        Text(
+                            text = peakPillText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.5.sp,
+                                color = Color(0xFFF6EFE7),
+                                letterSpacing = 0.sp
+                            ),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
+                }
+                val barHeight = (if (onAmberCard) 76f else 66f) * ratio
+                val barColor = when {
+                    onAmberCard && isPeak -> Color(0xFF120E0B)
+                    onAmberCard -> Color(0xFFFCE4CF).copy(alpha = 0.65f)
+                    isPeak -> AmberPeach
+                    else -> Color(0xFF24201C)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(barHeight.dp)
+                        .clip(RoundedCornerShape(if (onAmberCard) 12.dp else 10.dp))
+                        .background(barColor)
+                ) {
+                    if (!onAmberCard && isPeak) {
+                        // Crisp diagonal stripe accent matching Stitch 08 peak bar
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val step = 10.dp.toPx()
+                            var x = -size.height
+                            while (x < size.width + size.height) {
+                                drawLine(
+                                    color = Color(0xFFFCE4CF).copy(alpha = 0.45f),
+                                    start = Offset(x, size.height),
+                                    end = Offset(x + size.height, 0f),
+                                    strokeWidth = 3.dp.toPx()
+                                )
+                                x += step
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = dayLabels.getOrElse(index) { "" }.take(1),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFamily,
+                        fontWeight = if (isPeak) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.sp,
+                        color = when {
+                            onAmberCard -> Color(0xFF120E0B).copy(alpha = if (isPeak) 1f else 0.72f)
+                            isPeak -> AmberPeach
+                            else -> TextMuted
+                        }
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 

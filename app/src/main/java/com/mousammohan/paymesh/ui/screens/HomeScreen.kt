@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.PersonOutline
@@ -37,11 +37,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,36 +53,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mousammohan.paymesh.R
 import com.mousammohan.paymesh.data.model.TransactionEntity
-import com.mousammohan.paymesh.data.model.formatInr
 import com.mousammohan.paymesh.data.model.formatInrSplit
-import com.mousammohan.paymesh.data.model.formatSignedInr
+import com.mousammohan.paymesh.ui.components.BentoWeeklyBarChart
 import com.mousammohan.paymesh.ui.components.DarkBorderedCard
-import com.mousammohan.paymesh.ui.components.DotMatrixWeeklyChart
 import com.mousammohan.paymesh.ui.components.HeroBalanceCard
-import com.mousammohan.paymesh.ui.components.MonogramAvatar
 import com.mousammohan.paymesh.ui.components.OfflineModeBadge
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.remember
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import com.mousammohan.paymesh.ui.components.PayMeshLogoMark
 import com.mousammohan.paymesh.ui.components.PulsingAmberDot
 import com.mousammohan.paymesh.ui.components.iosPressScale
 import com.mousammohan.paymesh.ui.theme.AmberPeach
-import com.mousammohan.paymesh.ui.theme.BronzeBadgeBg
-import com.mousammohan.paymesh.ui.theme.BronzeBadgeBorder
+import com.mousammohan.paymesh.ui.theme.BentoCoral
+import com.mousammohan.paymesh.ui.theme.BentoCream
+import com.mousammohan.paymesh.ui.theme.BentoInk
+import com.mousammohan.paymesh.ui.theme.BentoLavender
+import com.mousammohan.paymesh.ui.theme.BentoMint
+import com.mousammohan.paymesh.ui.theme.BentoSky
 import com.mousammohan.paymesh.ui.theme.CardSurface
-import com.mousammohan.paymesh.ui.theme.CardSurfaceInset
 import com.mousammohan.paymesh.ui.theme.HairlineBorder
 import com.mousammohan.paymesh.ui.theme.InterFamily
-import com.mousammohan.paymesh.ui.theme.MintReady
 import com.mousammohan.paymesh.ui.theme.PlusJakartaSans
 import com.mousammohan.paymesh.ui.theme.TextMuted
-import com.mousammohan.paymesh.ui.theme.TextOnAmber
 import com.mousammohan.paymesh.ui.theme.TextPrimary
-import com.mousammohan.paymesh.ui.theme.TextSecondary
 import com.mousammohan.paymesh.ui.viewmodel.PayMeshUiState
 
+/** Screen 08 (route 9): PayMesh Dark-Canvas Color-Block Bento Home Dashboard (Stitch 1:1). */
 @Composable
 fun HomeScreen(
     state: PayMeshUiState,
@@ -114,9 +111,9 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Top Header Bar
+                // 1. Top Header Bar — borderless Bold Voice P + Title Case PayMesh + Offline pill + Help + Avatar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -126,14 +123,14 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        PayMeshLogoMark(size = 38.dp)
+                        PayMeshLogoMark(size = 34.dp)
                         Text(
                             text = "PayMesh",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 19.sp,
-                                letterSpacing = (-0.3).sp,
+                                fontSize = 20.sp,
+                                letterSpacing = (-0.4).sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1
@@ -144,23 +141,32 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OfflineModeBadge(label = "OFFLINE")
-                        androidx.compose.material3.IconButton(
+                        OfflineModeBadge(label = "Offline")
+                        Surface(
                             onClick = onHelpClick,
-                            modifier = Modifier.size(38.dp).testTag("home_help_button")
+                            shape = CircleShape,
+                            color = CardSurface,
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("home_help_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.HelpOutline,
-                                contentDescription = "Help",
-                                tint = AmberPeach,
-                                modifier = Modifier.size(21.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.HelpOutline,
+                                    contentDescription = "Help",
+                                    tint = TextPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
-                        com.mousammohan.paymesh.ui.ProfileAvatar(38.dp, onProfileClick)
+                        com.mousammohan.paymesh.ui.ProfileAvatar(36.dp, onProfileClick)
                     }
                 }
 
-                // 2. Hero Mesh Gradient Balance Card
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // 2. Signature Peach→Amber Hero Bento Card (honest Recorded this week + Check balance pill)
                 HeroBalanceCard(
                     bankShortLabel = bankLabel,
                     wholeAmount = wholeAmt,
@@ -171,12 +177,7 @@ fun HomeScreen(
                     onRefreshClick = onRefreshClick
                 )
 
-                // 3. Section Header + Four Quick Action Tiles
-                Text(
-                    text = "QUICK ACTIONS",
-                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, letterSpacing = 1.0.sp),
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                )
+                // 3. Four Quick Action Bento Tiles (Scan QR solid Amber; Contact/Balance/Mini dark with color icon accents)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -185,7 +186,7 @@ fun HomeScreen(
                         label = stringResource(R.string.action_scan_qr),
                         icon = Icons.Filled.QrCodeScanner,
                         isPrimary = true,
-                        iconTint = TextOnAmber,
+                        iconTint = BentoInk,
                         onClick = onScanQrClick,
                         testTag = "quick_action_scan_qr",
                         modifier = Modifier.weight(1f)
@@ -194,16 +195,16 @@ fun HomeScreen(
                         label = stringResource(R.string.action_contact),
                         icon = Icons.Filled.PersonOutline,
                         isPrimary = false,
-                        iconTint = AmberPeach,
+                        iconTint = BentoSky,
                         onClick = onPayContactClick,
                         testTag = "quick_action_contact",
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionTile(
                         label = stringResource(R.string.action_balance),
-                        icon = Icons.Filled.AccountBalanceWallet,
+                        icon = Icons.Filled.AccountBalance,
                         isPrimary = false,
-                        iconTint = AmberPeach,
+                        iconTint = BentoMint,
                         onClick = onBalanceClick,
                         testTag = "quick_action_balance",
                         modifier = Modifier.weight(1f)
@@ -212,33 +213,33 @@ fun HomeScreen(
                         label = stringResource(R.string.action_mini),
                         icon = Icons.Outlined.ReceiptLong,
                         isPrimary = false,
-                        iconTint = TextPrimary,
+                        iconTint = BentoLavender,
                         onClick = onMiniStatementClick,
                         testTag = "quick_action_mini",
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                // 4. Bento Middle Grid: This Week Dot-Matrix | Pay Contact + Waiting Stack
+                // 4. Asymmetric Bento Middle Grid: This Week Bar Chart | Sky Pay Contact + Coral Waiting Stack
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Left Tall Card: This week
+                    // Left Tall Dark Card: This week + striped peak vertical bar chart
                     DarkBorderedCard(
                         modifier = Modifier
-                            .weight(1.02f)
+                            .weight(1.12f)
                             .fillMaxHeight()
                             .testTag("weekly_spending_card"),
-                        cornerRadius = 26.dp,
+                        cornerRadius = 24.dp,
                         onClick = onWeeklyAnalyticsClick
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 18.dp, vertical = 18.dp),
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
@@ -247,176 +248,179 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "THIS WEEK",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextMuted,
-                                        letterSpacing = 0.9.sp
-                                    )
-                                )
-                                Icon(
-                                    imageVector = Icons.Filled.NorthEast,
-                                    contentDescription = "Open weekly spending",
-                                    tint = AmberPeach,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            DotMatrixWeeklyChart(
-                                dayDotCounts = state.weeklySummary.dayDotCounts,
-                                peakDayIndex = state.weeklySummary.peakDayIndex,
-                                dotSize = 6.dp,
-                                dotSpacing = 4.5.dp,
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                Text(
-                                    text = if (state.settings.maskBalanceByDefault) "••••" else formatInr(state.weeklySummary.totalPaise),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                    text = "This week",
+                                    style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = PlusJakartaSans,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 19.sp,
+                                        fontSize = 15.5.sp,
                                         color = TextPrimary
-                                    ),
-                                    maxLines = 1
+                                    )
                                 )
-                                Text(
-                                    text = "${state.weeklySummary.txnCount} PAYMENTS",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = InterFamily,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 0.5.sp,
-                                        color = TextMuted
-                                    ),
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF1F1C19),
+                                    border = BorderStroke(1.dp, HairlineBorder)
+                                ) {
+                                    Text(
+                                        text = "${state.weeklySummary.txnCount} TXNS",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.6.sp,
+                                            color = TextMuted
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            BentoWeeklyBarChart(
+                                dayValues = state.weeklySummary.dayTotalsPaise,
+                                dayLabels = state.weeklySummary.dayLabels,
+                                peakDayIndex = state.weeklySummary.peakDayIndex,
+                                onAmberCard = false
+                            )
                         }
                     }
 
-                    // Right Column: Stacked Pay Contact + Waiting Status
+                    // Right Column: Solid Sky Pay Contact + Solid Coral/Mint Waiting Status
                     Column(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(0.95f)
                             .fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        DarkBorderedCard(
+                        // Top Sky Bento Tile: Pay contact
+                        val skyInteraction = remember { MutableInteractionSource() }
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .testTag("pay_contact_bento_card"),
-                            cornerRadius = 24.dp,
-                            onClick = onPayContactClick
+                                .iosPressScale(skyInteraction, 0.97f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(BentoSky)
+                                .clickable(
+                                    interactionSource = skyInteraction,
+                                    indication = null,
+                                    onClick = onPayContactClick
+                                )
+                                .padding(16.dp)
+                                .testTag("pay_contact_bento_card")
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.pay_contact_title),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.5.sp,
-                                            color = TextPrimary
-                                        ),
-                                        maxLines = 1
-                                    )
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = stringResource(R.string.pay_contact_subtitle),
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = TextMuted,
-                                            fontSize = 12.sp
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(BronzeBadgeBg)
-                                        .border(1.dp, BronzeBadgeBorder, CircleShape),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = "Pay contact",
-                                        tint = AmberPeach,
-                                        modifier = Modifier.size(16.dp)
+                                    Text(
+                                        text = "QUICK",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp,
+                                            color = BentoInk.copy(alpha = 0.72f)
+                                        )
                                     )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                            .background(BentoInk),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.NorthEast,
+                                            contentDescription = "Pay contact",
+                                            tint = BentoCream,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = stringResource(R.string.pay_contact_title),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = PlusJakartaSans,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = BentoInk
+                                    ),
+                                    maxLines = 1
+                                )
                             }
                         }
 
-                        DarkBorderedCard(
+                        // Bottom Coral/Mint Bento Tile: Waiting status
+                        val waitInteraction = remember { MutableInteractionSource() }
+                        val waitBg = if (waitingCount > 0) BentoCoral else BentoMint
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .testTag("waiting_status_card"),
-                            cornerRadius = 24.dp,
-                            onClick = onWaitingCardClick
+                                .iosPressScale(waitInteraction, 0.97f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(waitBg)
+                                .clickable(
+                                    interactionSource = waitInteraction,
+                                    indication = null,
+                                    onClick = onWaitingCardClick
+                                )
+                                .padding(16.dp)
+                                .testTag("waiting_status_card")
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (waitingCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(BentoInk)
+                                        )
+                                    } else {
+                                        PulsingAmberDot(size = 8.dp)
+                                    }
+                                    Text(
+                                        text = if (waitingCount > 0) "ALERT" else "STATUS",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp,
+                                            color = BentoInk.copy(alpha = 0.72f)
+                                        )
+                                    )
+                                }
+                                Column {
                                     Text(
                                         text = if (waitingCount > 0) "$waitingCount Waiting" else "All clear",
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.5.sp,
-                                            color = TextPrimary
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp,
+                                            color = BentoInk
                                         ),
                                         maxLines = 1
                                     )
-                                    Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = if (waitingCount > 0) {
-                                            stringResource(R.string.check_status_label)
-                                        } else {
-                                            "Quick actions"
-                                        },
+                                        text = if (waitingCount > 0) "Do not pay again" else "Ready to pay",
                                         style = MaterialTheme.typography.bodySmall.copy(
-                                            color = if (waitingCount > 0) AmberPeach else MintReady,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Medium,
-                                            fontSize = 12.sp
+                                            color = BentoInk.copy(alpha = 0.8f)
                                         ),
                                         maxLines = 1
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                if (waitingCount > 0) {
-                                    PulsingAmberDot(size = 9.dp)
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(9.dp)
-                                            .clip(CircleShape)
-                                            .background(MintReady)
                                     )
                                 }
                             }
@@ -424,67 +428,60 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. Recent Payments Container Card
-                DarkBorderedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 26.dp,
-                    backgroundColor = CardSurface
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // 5. Recent Payments header + stacked Cream (first item) / Dark rows matching Stitch 08
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
+                    Text(
+                        text = "Recent payments",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = TextPrimary
+                        )
+                    )
+                    Text(
+                        text = "See all",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = InterFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.sp,
+                            color = AmberPeach
+                        ),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 18.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "RECENT PAYMENTS",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.9.sp,
-                                    color = TextMuted
-                                )
-                            )
-                            Text(
-                                text = "SEE ALL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = AmberPeach,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.7.sp
-                                ),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable(onClick = onSeeAllHistoryClick)
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                                    .testTag("see_all_recent_payments")
-                            )
-                        }
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onSeeAllHistoryClick)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .testTag("see_all_recent_payments")
+                    )
+                }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        if (state.recentPaidTransactions.isEmpty()) {
-                            Text(
-                                text = "No recent payments yet. Scan a QR to start.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextMuted,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
+                if (state.recentPaidTransactions.isEmpty()) {
+                    DarkBorderedCard(cornerRadius = 22.dp, backgroundColor = CardSurface) {
+                        Text(
+                            text = "No recent payments yet. Scan a QR to start.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextMuted,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.recentPaidTransactions.forEachIndexed { idx, txn ->
+                            RecentPaymentRow(
+                                transaction = txn,
+                                highlightCream = idx == 0,
+                                onClick = { onTransactionClick(txn) }
                             )
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                state.recentPaidTransactions.forEach { txn ->
-                                    RecentPaymentRow(
-                                        transaction = txn,
-                                        onClick = { onTransactionClick(txn) }
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -512,46 +509,34 @@ private fun QuickActionTile(
         },
         interactionSource = interactionSource,
         modifier = modifier
-            .iosPressScale(interactionSource, 0.96f)
-            .height(96.dp)
+            .iosPressScale(interactionSource, 0.95f)
+            .height(80.dp)
             .testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
-        color = CardSurface,
-        border = BorderStroke(1.dp, if (isPrimary) AmberPeach.copy(alpha = 0.4f) else HairlineBorder)
+        shape = RoundedCornerShape(18.dp),
+        color = if (isPrimary) AmberPeach else CardSurface,
+        border = if (isPrimary) null else BorderStroke(1.dp, HairlineBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 14.dp),
+                .padding(horizontal = 6.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (isPrimary) AmberPeach else BronzeBadgeBg)
-                    .border(
-                        width = if (isPrimary) 0.dp else 1.dp,
-                        color = if (isPrimary) Color.Transparent else BronzeBadgeBorder,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = iconTint,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp)
+            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = InterFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.5.sp,
-                    color = TextPrimary.copy(alpha = 0.9f)
+                    fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.sp,
+                    color = if (isPrimary) BentoInk else TextPrimary
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -563,10 +548,18 @@ private fun QuickActionTile(
 @Composable
 private fun RecentPaymentRow(
     transaction: TransactionEntity,
+    highlightCream: Boolean,
     onClick: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
+    val bg = if (highlightCream) BentoCream else CardSurface
+    val primaryInk = if (highlightCream) BentoInk else TextPrimary
+    val mutedInk = if (highlightCream) BentoInk.copy(alpha = 0.65f) else TextMuted
+    val badgeBg = if (highlightCream) BentoInk else Color(0xFF241F1B)
+    val badgeText = if (highlightCream) BentoCream else TextPrimary
+    val statusColor = if (highlightCream) BentoInk else BentoMint
+
     Surface(
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -577,51 +570,80 @@ private fun RecentPaymentRow(
             .fillMaxWidth()
             .iosPressScale(interactionSource, 0.98f)
             .testTag("recent_txn_${transaction.initials}"),
-        shape = RoundedCornerShape(18.dp),
-        color = CardSurfaceInset.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, HairlineBorder)
+        shape = RoundedCornerShape(22.dp),
+        color = bg,
+        border = if (highlightCream) null else BorderStroke(1.dp, HairlineBorder)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MonogramAvatar(initials = transaction.initials, size = 40.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = transaction.initials.take(2).uppercase(),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = badgeText
+                    )
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = transaction.counterpartyName,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.5.sp,
-                        color = TextPrimary
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = primaryInk
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${transaction.dateBucket} · ${transaction.statusLabel}",
+                    text = transaction.dateBucket,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = InterFamily,
-                        fontSize = 12.5.sp,
-                        color = TextMuted
+                        fontSize = 12.sp,
+                        color = mutedInk
                     ),
                     maxLines = 1
                 )
             }
-            Text(
-                text = formatSignedInr(transaction.amountPaise, transaction.isCredit),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.5.sp,
-                    color = if (transaction.isCredit) MintReady else TextPrimary
-                ),
-                maxLines = 1
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "₹${transaction.amountPaise / 100}",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        fontFeatureSettings = "tnum",
+                        color = primaryInk
+                    ),
+                    maxLines = 1
+                )
+                Text(
+                    text = transaction.statusLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = statusColor
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.mousammohan.paymesh.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HourglassTop
@@ -35,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,17 +49,19 @@ import com.mousammohan.paymesh.data.model.TransactionEntity
 import com.mousammohan.paymesh.data.model.TransactionStatus
 import com.mousammohan.paymesh.data.model.formatInr
 import com.mousammohan.paymesh.data.model.formatSignedInr
+import com.mousammohan.paymesh.ui.components.BentoWeeklyBarChart
 import com.mousammohan.paymesh.ui.components.DarkBorderedCard
-import com.mousammohan.paymesh.ui.components.DotMatrixWeeklyChart
 import com.mousammohan.paymesh.ui.components.EmptyStatePanel
 import com.mousammohan.paymesh.ui.components.MonogramAvatar
-import com.mousammohan.paymesh.ui.components.PulsingAmberDot
 import com.mousammohan.paymesh.ui.theme.AmberPeach
+import com.mousammohan.paymesh.ui.theme.BentoCoral
+import com.mousammohan.paymesh.ui.theme.BentoCream
+import com.mousammohan.paymesh.ui.theme.BentoInk
+import com.mousammohan.paymesh.ui.theme.BentoMint
 import com.mousammohan.paymesh.ui.theme.BronzeBadgeBg
 import com.mousammohan.paymesh.ui.theme.CardSurface
-import com.mousammohan.paymesh.ui.theme.CardSurfaceInset
 import com.mousammohan.paymesh.ui.theme.HairlineBorder
-import com.mousammohan.paymesh.ui.theme.MintReady
+import com.mousammohan.paymesh.ui.theme.InterFamily
 import com.mousammohan.paymesh.ui.theme.PlusJakartaSans
 import com.mousammohan.paymesh.ui.theme.TextMuted
 import com.mousammohan.paymesh.ui.theme.TextPrimary
@@ -62,12 +69,13 @@ import com.mousammohan.paymesh.ui.theme.TextSecondary
 import com.mousammohan.paymesh.ui.viewmodel.PayMeshUiState
 
 enum class HistoryFilter(val label: String) {
-    ALL("ALL"),
-    PAID("PAID"),
-    WAITING("WAITING"),
-    FAILED("FAILED")
+    ALL("All"),
+    PAID("Paid"),
+    WAITING("Waiting"),
+    FAILED("Failed")
 }
 
+/** Screen 24 (route 25): History & Weekly Analytics (Stitch Bento 1:1). */
 @Composable
 fun HistoryScreen(
     state: PayMeshUiState,
@@ -97,10 +105,14 @@ fun HistoryScreen(
         }
     }
 
-    // Group by calendar date instead of exact minute so same-day payments stay together.
     val grouped = remember(filteredTransactions) {
         filteredTransactions.groupBy { it.dateBucket.substringBefore(" · ").uppercase() }
     }
+    val waitingTotalPaise = remember(state.waitingTransactions) {
+        state.waitingTransactions.sumOf { it.amountPaise }
+    }
+    val activeIdx = state.selectedHistoryDayIndex ?: state.weeklySummary.peakDayIndex
+    val peakAmountPaise = state.weeklySummary.dayTotalsPaise.getOrElse(activeIdx) { 0L }
 
     LazyColumn(
         modifier = modifier
@@ -114,7 +126,7 @@ fun HistoryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Header
                 Row(
@@ -122,135 +134,227 @@ fun HistoryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "HISTORY",
-                            style = MaterialTheme.typography.headlineLarge
+                    Text(
+                        text = "History",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 28.sp,
+                            letterSpacing = (-0.7).sp,
+                            color = TextPrimary
                         )
-                        Text(
-                            text = "Payments recorded on this phone",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    )
                     if (state.waitingTransactions.isNotEmpty()) {
                         Surface(
                             onClick = { activeFilter = HistoryFilter.WAITING },
                             shape = RoundedCornerShape(50),
-                            color = BronzeBadgeBg,
-                            border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.45f))
+                            color = BentoCoral
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                PulsingAmberDot(size = 7.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(BentoInk)
+                                )
                                 Text(
                                     text = "${state.waitingTransactions.size} Waiting",
-                                    style = MaterialTheme.typography.labelMedium.copy(color = AmberPeach)
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.sp,
+                                        color = BentoInk
+                                    )
                                 )
                             }
                         }
                     }
                 }
 
-                // Interactive Weekly Dot-Matrix Card
-                DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
-                    ) {
-                        val selIdx = state.selectedHistoryDayIndex
+                // 1. Vivid Solid Amber Weekly Bar Chart Bento Card (black peak bar + floating pill)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(AmberPeach)
+                        .padding(horizontal = 18.dp, vertical = 18.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text(
-                                    text = if (selIdx != null) {
-                                        "${state.weeklySummary.dayLabels[selIdx]} payments"
-                                    } else {
-                                        "This week"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
+                            Text(
+                                text = "Weekly Activity",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = BentoInk
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = formatInr(
-                                        if (selIdx != null) {
-                                            state.weeklySummary.dayTotalsPaise[selIdx]
-                                        } else {
-                                            state.weeklySummary.totalPaise
-                                        }
-                                    ),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = PlusJakartaSans,
-                                        color = TextPrimary
-                                    )
-                                )
-                            }
-                            if (selIdx != null) {
+                            )
+                            if (state.selectedHistoryDayIndex != null) {
                                 Surface(
                                     onClick = { onSelectDay(null) },
                                     shape = RoundedCornerShape(50),
-                                    color = BronzeBadgeBg
+                                    color = BentoInk
                                 ) {
                                     Text(
-                                        text = "Show week",
-                                        style = MaterialTheme.typography.labelSmall.copy(color = AmberPeach),
+                                        text = "SHOW WEEK",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = BentoCream
+                                        ),
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
                             } else {
-                                Text(
-                                    text = "${state.weeklySummary.txnCount} PAYMENTS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextMuted
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = BentoInk
+                                ) {
+                                    Text(
+                                        text = "LOCAL LOG",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = BentoCream
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        DotMatrixWeeklyChart(
-                            dayDotCounts = state.weeklySummary.dayDotCounts,
+                        BentoWeeklyBarChart(
+                            dayValues = state.weeklySummary.dayTotalsPaise,
+                            dayLabels = state.weeklySummary.dayLabels,
                             peakDayIndex = state.weeklySummary.peakDayIndex,
-                            selectedDayIndex = selIdx,
-                            dotSize = 7.dp,
-                            dotSpacing = 5.dp,
+                            selectedDayIndex = state.selectedHistoryDayIndex,
+                            onAmberCard = true,
+                            peakPillText = "₹${peakAmountPaise / 100}",
                             onDayClick = { onSelectDay(it) }
                         )
+                    }
+                }
 
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            state.weeklySummary.dayLabels.forEachIndexed { idx, day ->
-                                val isActive = idx == (selIdx ?: state.weeklySummary.peakDayIndex)
-                                Text(
-                                    text = day,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if (isActive) AmberPeach else TextMuted,
-                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    modifier = Modifier.weight(1f),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                // 2. Warm Cream 3-Column Summary Stats Strip (Spent | Payments | Waiting)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(BentoCream)
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "SPENT",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.8.sp,
+                                    color = BentoInk.copy(alpha = 0.6f)
                                 )
-                            }
+                            )
+                            Text(
+                                text = formatInr(state.weeklySummary.totalPaise),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = BentoInk
+                                )
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "PAYMENTS",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.8.sp,
+                                    color = BentoInk.copy(alpha = 0.6f)
+                                )
+                            )
+                            Text(
+                                text = "${state.weeklySummary.txnCount}",
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = BentoInk
+                                )
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "WAITING",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.8.sp,
+                                    color = BentoInk.copy(alpha = 0.6f)
+                                )
+                            )
+                            Text(
+                                text = formatInr(waitingTotalPaise),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = BentoInk
+                                )
+                            )
                         }
                     }
                 }
 
-                // Search bar
+                // 3. Filter Pills (Stitch style: solid Cream active pill, dark bordered unselected)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(HistoryFilter.entries) { filter ->
+                        val selected = activeFilter == filter
+                        Surface(
+                            onClick = { activeFilter = filter },
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) BentoCream else CardSurface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) BentoCream else HairlineBorder
+                            ),
+                            modifier = Modifier.testTag("history_filter_${filter.name.lowercase()}")
+                        ) {
+                            Text(
+                                text = filter.label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = InterFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.sp,
+                                    color = if (selected) BentoInk else TextSecondary
+                                ),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Compact Search Pill
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search name, UPI ID or UTR", color = TextMuted) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = AmberPeach) },
+                    placeholder = { Text("Search name, UPI ID or UTR", color = TextMuted, fontSize = 13.5.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TextMuted) },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("history_search_input"),
@@ -262,31 +366,6 @@ fun HistoryScreen(
                         cursorColor = AmberPeach
                     )
                 )
-
-                // Filter Chips
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(HistoryFilter.entries) { filter ->
-                        val selected = activeFilter == filter
-                        Surface(
-                            onClick = { activeFilter = filter },
-                            shape = RoundedCornerShape(50),
-                            color = if (selected) AmberPeach else CardSurface,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) AmberPeach else HairlineBorder
-                            ),
-                            modifier = Modifier.testTag("history_filter_${filter.name.lowercase()}")
-                        ) {
-                            Text(
-                                text = filter.label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    color = if (selected) com.mousammohan.paymesh.ui.theme.TextOnAmber else TextSecondary
-                                ),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-                            )
-                        }
-                    }
-                }
 
                 if (filteredTransactions.isEmpty()) {
                     EmptyStatePanel(
@@ -304,87 +383,99 @@ fun HistoryScreen(
                             ),
                             modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                         )
-                        DarkBorderedCard(cornerRadius = 16.dp, backgroundColor = CardSurface) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                txns.forEach { txn ->
-                                    val isWaiting = txn.status == TransactionStatus.WAITING
-                                    Surface(
-                                        onClick = { onTransactionClick(txn) },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = CardSurfaceInset,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isWaiting) AmberPeach.copy(alpha = 0.4f) else HairlineBorder
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            txns.forEach { txn ->
+                                val isWaiting = txn.status == TransactionStatus.WAITING
+                                Surface(
+                                    onClick = { onTransactionClick(txn) },
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = CardSurface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isWaiting) AmberPeach.copy(alpha = 0.5f) else HairlineBorder
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            MonogramAvatar(initials = txn.initials, size = 40.dp)
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
+                                        MonogramAvatar(initials = txn.initials, size = 40.dp)
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = txn.counterpartyName,
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFamily = PlusJakartaSans,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp,
+                                                    color = TextPrimary
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                if (isWaiting) {
+                                                    Icon(
+                                                        Icons.Filled.HourglassTop,
+                                                        contentDescription = null,
+                                                        tint = AmberPeach,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                }
                                                 Text(
-                                                    text = txn.counterpartyName,
-                                                    style = MaterialTheme.typography.titleSmall,
+                                                    text = "${txn.statusLabel} · ${txn.channelLabel}",
+                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                        fontSize = 12.sp,
+                                                        color = if (isWaiting) AmberPeach else TextMuted
+                                                    ),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = formatSignedInr(txn.amountPaise, txn.isCredit),
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFamily = PlusJakartaSans,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum",
+                                                    color = if (txn.isCredit) BentoMint else TextPrimary
+                                                )
+                                            )
+                                            if (isWaiting) {
+                                                Surface(
+                                                    onClick = { onRetryWaitingClick(txn) },
+                                                    shape = RoundedCornerShape(50),
+                                                    color = BronzeBadgeBg
                                                 ) {
-                                                    if (isWaiting) {
-                                                        Icon(
-                                                            Icons.Filled.HourglassTop,
-                                                            contentDescription = null,
-                                                            tint = AmberPeach,
-                                                            modifier = Modifier.size(12.dp)
-                                                        )
-                                                    }
                                                     Text(
-                                                        text = "${txn.statusLabel} · ${txn.channelLabel}",
-                                                        style = MaterialTheme.typography.bodySmall.copy(
-                                                            fontSize = 11.5.sp,
-                                                            color = if (isWaiting) AmberPeach else TextMuted
+                                                        text = "Review",
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            color = AmberPeach,
+                                                            fontSize = 10.sp,
+                                                            letterSpacing = 0.sp
                                                         ),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                     )
                                                 }
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column(horizontalAlignment = Alignment.End) {
+                                            } else {
                                                 Text(
-                                                    text = formatSignedInr(txn.amountPaise, txn.isCredit),
-                                                    style = MaterialTheme.typography.titleSmall.copy(
-                                                        fontFamily = PlusJakartaSans,
-                                                        color = if (txn.isCredit) MintReady else TextPrimary
+                                                    text = txn.statusLabel.uppercase(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = 9.5.sp,
+                                                        letterSpacing = 0.6.sp,
+                                                        color = if (txn.status == TransactionStatus.PAID) BentoMint else BentoCoral
                                                     )
                                                 )
-                                                if (isWaiting) {
-                                                    Surface(
-                                                        onClick = { onRetryWaitingClick(txn) },
-                                                        shape = RoundedCornerShape(50),
-                                                        color = BronzeBadgeBg
-                                                    ) {
-                                                        Text(
-                                                            text = "Review",
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                color = AmberPeach,
-                                                                fontSize = 10.sp
-                                                            ),
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                                        )
-                                                    }
-                                                }
                                             }
                                         }
                                     }

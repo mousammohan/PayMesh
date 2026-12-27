@@ -1,23 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PayMesh 6-node hex mesh mark (no border, no box, no frame) matching paymeshui icon. -->
+<!-- PayMesh Bold Voice P icon-only mark (no text, no border, no box, no frame). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Outer hex triangle webbing -->
-    <path android:strokeColor="#F7944A" android:strokeWidth="4.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M54,24 L42,41 M54,24 L66,41 M30,41 L42,41 M78,41 L66,41 M54,84 L42,67 M54,84 L66,67 M30,67 L42,67 M78,67 L66,67 M30,41 L30,67 M78,41 L78,67" />
-    <!-- 6 spokes from center hub -->
-    <path android:strokeColor="#F7944A" android:strokeWidth="4.8"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer wireless arc (#F7944A) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F7944A"
+        android:strokeWidth="5.2"
         android:strokeLineCap="round"
-        android:pathData="M54,54 L54,24 M54,54 L78,41 M54,54 L78,67 M54,54 L54,84 M54,54 L30,67 M54,54 L30,41" />
-    <!-- 6 outer nodes -->
-    <path android:fillColor="#F7944A" android:pathData="M54,17.5 a6.5,6.5 0 1,0 0.01,0 z" />
-    <path android:fillColor="#FAB888" android:pathData="M78,34.5 a6.5,6.5 0 1,0 0.01,0 z" />
-    <path android:fillColor="#F7944A" android:pathData="M78,60.5 a6.5,6.5 0 1,0 0.01,0 z" />
-    <path android:fillColor="#F7944A" android:pathData="M54,77.5 a6.5,6.5 0 1,0 0.01,0 z" />
-    <path android:fillColor="#FAB888" android:pathData="M30,60.5 a6.5,6.5 0 1,0 0.01,0 z" />
-    <path android:fillColor="#F7944A" android:pathData="M30,34.5 a6.5,6.5 0 1,0 0.01,0 z" />
-    <!-- Center hub node -->
-    <path android:fillColor="#F7944A" android:pathData="M54,44 a10,10 0 1,0 0.01,0 z" />
+        android:pathData="M53.5,24.5 A29.5,29.5 0 0,1 83,54" />
+    <!-- Inner wireless arc (#FAB888) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FAB888"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M53.5,33.5 A20.5,20.5 0 0,1 74,54" />
+    <!-- Bold rounded geometric P silhouette (#F7944A) with clean inner counter -->
+    <path
+        android:fillColor="#F7944A"
+        android:fillType="evenOdd"
+        android:pathData="M33,40.5 C33,38 35,36 37.5,36 L52.5,36 C63.2,36 70.5,43.2 70.5,53.2 C70.5,63.2 63.2,70.2 52.5,70.2 L42.8,70.2 L42.8,81.5 C42.8,83.2 41.4,84.5 39.7,84.5 L36.1,84.5 C34.4,84.5 33,83.2 33,81.5 Z M42.8,44.8 L42.8,61.4 L51.8,61.4 C57.2,61.4 61.1,58.1 61.1,53.1 C61.1,48.1 57.2,44.8 51.8,44.8 Z" />
+    <!-- Solid center Peach dot inside P loop (#FAB888) -->
+    <path
+        android:fillColor="#FAB888"
+        android:pathData="M51.6,47.8 a5.3,5.3 0 1,0 0.01,0 z" />
 </vector>
