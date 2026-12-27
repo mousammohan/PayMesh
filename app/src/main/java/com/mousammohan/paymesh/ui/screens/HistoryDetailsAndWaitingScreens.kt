@@ -327,25 +327,37 @@ fun PaymentWaitingScreen(
                     Text("Payment waiting", style = MaterialTheme.typography.headlineSmall)
                 }
 
-                // Prominent Do Not Pay Again card
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = BronzeBadgeBg,
-                    border = BorderStroke(1.dp, AmberPeach.copy(alpha = 0.55f)),
-                    modifier = Modifier.fillMaxWidth()
+                // Stitch 26: Prominent Coral Do Not Pay Again Bento banner
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(com.mousammohan.paymesh.ui.theme.BentoCoral)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PulsingAmberDot(size = 11.dp)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Do not pay again", style = MaterialTheme.typography.titleMedium.copy(color = AmberPeach))
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Check the result with your bank before making another payment.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(com.mousammohan.paymesh.ui.theme.BentoInk)
+                        )
+                        Text(
+                            text = "DO NOT PAY AGAIN",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = com.mousammohan.paymesh.ui.theme.BentoInk
                             )
-                        }
+                        )
                     }
+                    Text(
+                        text = "Check the result with your bank before making another payment.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.88f)
+                        )
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))

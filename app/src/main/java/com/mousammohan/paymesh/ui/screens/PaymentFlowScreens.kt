@@ -816,73 +816,128 @@ fun PaymentSuccessScreen(
     onViewDetailsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { revealed = true }
-    val scale by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0.7f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "successScale"
-    )
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            com.mousammohan.paymesh.ui.components.PayMeshSuccessCheckmark(size = 88.dp)
-            Spacer(modifier = Modifier.height(20.dp))
-            Text("Verify the debit in your bank statement.", color = TextSecondary)
-            Text(
-                transaction?.verificationSource?.takeIf { it.isNotBlank() } ?: "Reported from bank confirmation",
-                style = MaterialTheme.typography.headlineSmall.copy(color = MintReady),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = formatInr(transaction?.amountPaise ?: 0L),
-                style = MaterialTheme.typography.displayLarge.copy(fontFamily = PlusJakartaSans, fontSize = 46.sp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text("to ${transaction?.counterpartyName ?: "Payee"}", style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-            Spacer(modifier = Modifier.height(26.dp))
-
-            DarkBorderedCard(cornerRadius = 24.dp, backgroundColor = CardSurface) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    InfoLine("Status", transaction?.verificationSource ?: "Incoming bank SMS matched", valueColor = MintReady)
-                    HorizontalDivider(color = HairlineBorder)
-                    InfoLine("Recipient", transaction?.counterpartyUpi ?: "-", mono = true)
-                    HorizontalDivider(color = HairlineBorder)
-                    InfoLine("Reference", transaction?.utrRef ?: "-", mono = true)
-                    HorizontalDivider(color = HairlineBorder)
-                    InfoLine("Route", transaction?.channelLabel ?: "Bank call")
+            // Stitch 17: Vivid Mint Hero Card + Warm Cream Receipt stacked cleanly
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(com.mousammohan.paymesh.ui.theme.BentoMint)
+                    .padding(horizontal = 22.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(CircleShape)
+                        .background(com.mousammohan.paymesh.ui.theme.BentoInk),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = "Success",
+                        tint = com.mousammohan.paymesh.ui.theme.BentoMint,
+                        modifier = Modifier.size(30.dp)
+                    )
                 }
+                Text(
+                    text = "Bank said Success",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                    ),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = formatInr(transaction?.amountPaise ?: 0L),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 42.sp,
+                        fontFeatureSettings = "tnum",
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                    )
+                )
+                Text(
+                    text = "Verify the debit in your bank statement.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.78f)
+                    )
+                )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(com.mousammohan.paymesh.ui.theme.BentoCream)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ReceiptCreamLine("To", transaction?.counterpartyName ?: "Payee")
+                HorizontalDivider(color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.12f))
+                ReceiptCreamLine("Status", transaction?.verificationSource ?: "Bank confirmation")
+                HorizontalDivider(color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.12f))
+                ReceiptCreamLine("Reference", transaction?.utrRef ?: "-", mono = true)
+                HorizontalDivider(color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.12f))
+                ReceiptCreamLine("Mode", transaction?.channelLabel ?: "123PAY VOICE")
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            PayMeshOutlinedPillButton(
+                label = "View receipt",
+                onClick = onViewDetailsClick,
+                height = 52.dp,
+                testTag = "success_details_button"
+            )
             PayMeshCapsuleButton(
                 label = "Done",
                 onClick = onDoneClick,
                 testTag = "success_done_button"
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            PayMeshOutlinedPillButton(
-                label = "View details",
-                onClick = onViewDetailsClick,
-                height = 52.dp,
-                testTag = "success_details_button"
-            )
         }
     }
 }
 
-/** Screen 21: Payment Failed */
+@Composable
+private fun ReceiptCreamLine(label: String, value: String, mono: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.65f)
+            )
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = if (mono) JetBrainsMono else PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                color = com.mousammohan.paymesh.ui.theme.BentoInk
+            )
+        )
+    }
+}
+
+/** Screen 21 (Stitch 20): Payment Failed / Insufficient Balance Bento Card */
 @Composable
 fun PaymentFailedScreen(
     draft: PendingPaymentDraft,
@@ -892,71 +947,122 @@ fun PaymentFailedScreen(
     onHomeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isLowBalance = reason.contains("insufficient", ignoreCase = true) || reason.contains("low balance", ignoreCase = true)
     Box(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(ErrorBg)
-                    .border(2.dp, ErrorCoral.copy(alpha = 0.5f), CircleShape),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(com.mousammohan.paymesh.ui.theme.BentoCoral)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Filled.Close, contentDescription = "Payment failed", tint = ErrorCoral, modifier = Modifier.size(40.dp))
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-            Text("Payment not completed", style = MaterialTheme.typography.headlineSmall.copy(color = ErrorCoral))
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = formatInr(draft.fixedPaise ?: draft.amountRupees * 100L),
-                style = MaterialTheme.typography.displayLarge.copy(fontFamily = PlusJakartaSans, fontSize = 44.sp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(reason, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, textAlign = TextAlign.Center)
-
-            Spacer(modifier = Modifier.height(22.dp))
-            DarkBorderedCard(cornerRadius = 20.dp, backgroundColor = CardSurface) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = AmberPeach, modifier = Modifier.size(20.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(com.mousammohan.paymesh.ui.theme.BentoInk),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Not completed",
+                            tint = com.mousammohan.paymesh.ui.theme.BentoCoral,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = com.mousammohan.paymesh.ui.theme.BentoInk) {
+                        Text(
+                            text = if (isLowBalance) "NO MONEY SENT" else "NOT COMPLETED",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                color = com.mousammohan.paymesh.ui.theme.BentoCream
+                            ),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = if (isLowBalance) "Insufficient balance" else "Payment not completed",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 24.sp,
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                    )
+                )
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.86f)
+                    )
+                )
+            }
+
+            DarkBorderedCard(cornerRadius = 22.dp, backgroundColor = CardSurface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(draft.payeeName.ifBlank { "Payee" }, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        Text("123PAY Voice · Failed", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    }
                     Text(
-                        text = "Check your bank balance before paying again to avoid a duplicate transfer.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary)
+                        text = formatInr(draft.fixedPaise ?: draft.amountRupees * 100L),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        )
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            // Stitch 20: Solid Sky pill button for Check balance
+            Surface(
+                onClick = onCheckBalanceClick,
+                shape = RoundedCornerShape(50),
+                color = com.mousammohan.paymesh.ui.theme.BentoSky,
+                modifier = Modifier.fillMaxWidth().height(54.dp).testTag("failed_check_balance_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Check balance",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = com.mousammohan.paymesh.ui.theme.BentoInk
+                        )
+                    )
+                }
+            }
             PayMeshCapsuleButton(
-                label = "Review details",
+                label = "Try again",
                 onClick = onRetryClick,
                 testTag = "failed_retry_button"
             )
-            Spacer(modifier = Modifier.height(10.dp))
             PayMeshOutlinedPillButton(
-                label = "Check bank balance",
-                onClick = onCheckBalanceClick,
-                textColor = AmberPeach,
-                borderColor = AmberPeach.copy(alpha = 0.45f),
-                height = 52.dp,
-                testTag = "failed_check_balance_button"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            PayMeshOutlinedPillButton(
-                label = "Back to Home",
+                label = "Go home",
                 onClick = onHomeClick,
                 textColor = TextSecondary,
                 borderColor = HairlineBorder,
