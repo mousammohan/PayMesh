@@ -92,6 +92,8 @@ fun HomeScreen(
     onTransactionClick: (TransactionEntity) -> Unit,
     onProfileClick: () -> Unit,
     onHelpClick: () -> Unit = {},
+    onReceiveClick: () -> Unit = {},
+    onComingSoonClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeAccount = state.selectedAccount
@@ -177,13 +179,13 @@ fun HomeScreen(
                     onRefreshClick = onRefreshClick
                 )
 
-                // 3. Four Quick Action Bento Tiles (Scan QR solid Amber; Contact/Balance/Mini dark with color icon accents)
+                // 3. Four Quick Action Bento Tiles (Receive QR, Scan PayMesh QR, Call to Pay, Balance)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     QuickActionTile(
-                        label = stringResource(R.string.action_scan_qr),
+                        label = "Scan QR",
                         icon = Icons.Filled.QrCodeScanner,
                         isPrimary = true,
                         iconTint = BentoInk,
@@ -192,25 +194,25 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionTile(
-                        label = stringResource(R.string.action_contact),
+                        label = "Receive",
                         icon = Icons.Filled.PersonOutline,
                         isPrimary = false,
                         iconTint = BentoSky,
-                        onClick = onPayContactClick,
-                        testTag = "quick_action_contact",
+                        onClick = onReceiveClick,
+                        testTag = "quick_action_receive_qr",
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionTile(
-                        label = stringResource(R.string.action_balance),
+                        label = "Call to Pay",
                         icon = Icons.Filled.AccountBalance,
                         isPrimary = false,
                         iconTint = BentoMint,
-                        onClick = onBalanceClick,
-                        testTag = "quick_action_balance",
+                        onClick = onPayContactClick,
+                        testTag = "quick_action_call_pay",
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionTile(
-                        label = stringResource(R.string.action_mini),
+                        label = "Mini",
                         icon = Icons.Outlined.ReceiptLong,
                         isPrimary = false,
                         iconTint = BentoLavender,
@@ -218,6 +220,33 @@ fun HomeScreen(
                         testTag = "quick_action_mini",
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                // 3b. Coming Soon Rails (safely disabled while pending research / authorisation)
+                DarkBorderedCard(cornerRadius = 22.dp, backgroundColor = CardSurface) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "PENDING RESEARCH",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                letterSpacing = 0.8.sp,
+                                color = TextMuted
+                            )
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ComingSoonChip("USSD *99#", { onComingSoonClick("coming_soon_ussd") }, Modifier.weight(1f))
+                            ComingSoonChip("UPI ID", { onComingSoonClick("coming_soon_upi_id") }, Modifier.weight(1f))
+                            ComingSoonChip("UPI QR", { onComingSoonClick("coming_soon_upi_qr") }, Modifier.weight(1f))
+                        }
+                    }
                 }
 
                 // 4. Asymmetric Bento Middle Grid: This Week Bar Chart | Sky Pay Contact + Coral Waiting Stack
@@ -486,6 +515,48 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ComingSoonChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF1B1815),
+        border = BorderStroke(1.dp, HairlineBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.sp,
+                    color = TextPrimary.copy(alpha = 0.8f)
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "COMING SOON",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.5.sp,
+                    letterSpacing = 0.5.sp,
+                    color = AmberPeach.copy(alpha = 0.85f)
+                ),
+                maxLines = 1
+            )
         }
     }
 }

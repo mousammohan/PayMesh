@@ -27,6 +27,9 @@ data class AppSettings(
     val vibrateOnResult: Boolean = true,
     val installCountOptIn: Boolean = false,
     val launchCount: Int = 0,
+    val payMeshName: String = "",
+    val payMeshReceiveId: String = "",
+    val payMeshReceiveMobile: String = "",
 ) {
     fun afterChange(old: AppSettings): AppSettings {
         val simChanged = carrier != old.carrier || primarySimSlot != old.primarySimSlot || bankName != old.bankName ||

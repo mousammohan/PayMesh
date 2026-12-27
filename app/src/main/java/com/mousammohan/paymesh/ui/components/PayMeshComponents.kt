@@ -39,10 +39,14 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -787,9 +791,9 @@ enum class PayMeshTab(
     val unselectedIcon: ImageVector
 ) {
     HOME("home", "Home", Icons.Filled.Home, Icons.Outlined.Home),
-    HISTORY("history", "History", Icons.Filled.History, Icons.Outlined.History),
-    BALANCE("balance", "Balance", Icons.Filled.AccountBalance, Icons.Filled.AccountBalance),
-    SETTINGS("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
+    RECEIVE("receive", "Receive", Icons.Filled.QrCode2, Icons.Outlined.QrCode2),
+    ACTIVITY("history", "Activity", Icons.Filled.History, Icons.Outlined.History),
+    PROFILE("settings", "Profile", Icons.Filled.Person, Icons.Outlined.Person)
 }
 
 @Composable
@@ -813,7 +817,6 @@ fun FloatingBottomNavBar(
                 .fillMaxWidth()
                 .height(66.dp)
         ) {
-            // Pill bar behind row so raised circular QR FAB never clips.
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(36.dp),
@@ -834,13 +837,13 @@ fun FloatingBottomNavBar(
                     modifier = Modifier.weight(1f)
                 )
                 BottomNavItem(
-                    tab = PayMeshTab.HISTORY,
-                    selected = currentRoute == PayMeshTab.HISTORY.route,
-                    onClick = { onNavigate(PayMeshTab.HISTORY.route) },
+                    tab = PayMeshTab.RECEIVE,
+                    selected = currentRoute == PayMeshTab.RECEIVE.route,
+                    onClick = { onNavigate(PayMeshTab.RECEIVE.route) },
                     modifier = Modifier.weight(1f)
                 )
 
-                // Dead-center raised circular Amber QR scan FAB (matches Stitch 08/24/27).
+                // Dead-center raised circular Amber PayMesh QR Scan FAB.
                 Box(
                     modifier = Modifier
                         .offset(y = (-12).dp)
@@ -856,7 +859,7 @@ fun FloatingBottomNavBar(
                                 onScanQrClick()
                             }
                         )
-                        .semantics { contentDescription = "Scan QR to pay" }
+                        .semantics { contentDescription = "Scan PayMesh QR" }
                         .testTag("nav_scan_qr_button"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -869,15 +872,15 @@ fun FloatingBottomNavBar(
                 }
 
                 BottomNavItem(
-                    tab = PayMeshTab.BALANCE,
-                    selected = currentRoute == PayMeshTab.BALANCE.route,
-                    onClick = { onNavigate(PayMeshTab.BALANCE.route) },
+                    tab = PayMeshTab.ACTIVITY,
+                    selected = currentRoute == PayMeshTab.ACTIVITY.route,
+                    onClick = { onNavigate(PayMeshTab.ACTIVITY.route) },
                     modifier = Modifier.weight(1f)
                 )
                 BottomNavItem(
-                    tab = PayMeshTab.SETTINGS,
-                    selected = currentRoute == PayMeshTab.SETTINGS.route,
-                    onClick = { onNavigate(PayMeshTab.SETTINGS.route) },
+                    tab = PayMeshTab.PROFILE,
+                    selected = currentRoute == PayMeshTab.PROFILE.route,
+                    onClick = { onNavigate(PayMeshTab.PROFILE.route) },
                     modifier = Modifier.weight(1f)
                 )
             }

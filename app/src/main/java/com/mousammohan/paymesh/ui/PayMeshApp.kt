@@ -527,9 +527,43 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             8 -> SetupCallingFullScreenPopup(bank, carrier,
                                 if (setupScan) "Scan and pay" else "Pay a contact", phase,
                                 { modal = if (phase == 2) "ready" else "locked" }, ::back, callState = controls)
-                            9 -> HomeScreen(state, { go(6) }, toBank, scanQr, toPhone, toBank, { go(10) },
-                                toHistory, { go(if (state.waitingTransactions.isEmpty()) 12 else 27) },
-                                toHistory, ::details, { go(28) }, onHelpClick = { go(32) })
+                            9 -> HomeScreen(
+                                state = state,
+                                onAccountSwitcherClick = { go(6) },
+                                onRefreshClick = toBank,
+                                onScanQrClick = scanQr,
+                                onPayContactClick = toPhone,
+                                onBalanceClick = toBank,
+                                onMiniStatementClick = { go(10) },
+                                onWeeklyAnalyticsClick = toHistory,
+                                onWaitingCardClick = { go(if (state.waitingTransactions.isEmpty()) 12 else 27) },
+                                onSeeAllHistoryClick = toHistory,
+                                onTransactionClick = ::details,
+                                onProfileClick = { go(28) },
+                                onHelpClick = { go(32) },
+                                onReceiveClick = { root(33) },
+                                onComingSoonClick = { modal = it }
+                            )
+                            33 -> {
+                                val pmIdentity = remember(prefs.payMeshReceiveId, prefs.payMeshName, prefs.payMeshReceiveMobile) {
+                                    PayMeshIdentity.ensureIdentity(
+                                        existingId = prefs.payMeshReceiveId,
+                                        existingName = prefs.payMeshName.ifBlank { state.settings.userName },
+                                        existingMobile = prefs.payMeshReceiveMobile
+                                    )
+                                }
+                                LaunchedEffect(pmIdentity.receiveId) {
+                                    if (prefs.payMeshReceiveId != pmIdentity.receiveId) {
+                                        update { it.copy(payMeshReceiveId = pmIdentity.receiveId, payMeshName = pmIdentity.displayName) }
+                                    }
+                                }
+                                PayMeshReceiveScreen(
+                                    identity = pmIdentity,
+                                    onUpdateProfile = { newName, newMobile ->
+                                        update { it.copy(payMeshName = newName, payMeshReceiveMobile = newMobile, payMeshReceiveId = pmIdentity.receiveId) }
+                                    }
+                                )
+                            }
                             10 -> MiniStatementScreen(bank, state.transactions, state.weeklySummary.totalPaise,
                                 state.weeklySummary, ::details, toHistory, ::back)
                             11 -> NotificationsScreen(state.notifications,
@@ -538,11 +572,15 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 { start(19) }, toBank, { go(10) }, { manual = true; go(13) }, { go(27) },
                                 { modal = "paste" }, ::back)
                             13 -> ScanQrScreen(manual, { qr, origin ->
-                                draft = PendingPaymentDraft(payeeName = qr.payeeName.ifBlank { qr.vpa },
-                                    payeeUpi = qr.vpa, amountRupees = qr.amount?.rupees ?: 0,
-                                    note = qr.note, source = PaySource.QR, fixedPaise = qr.amount?.paise,
-                                    qr = qr, origin = origin)
-                                go(14)
+                                if (!FeatureFlags.ORDINARY_UPI_QR_ENABLED && qr.vpa.isNotBlank()) {
+                                    modal = "coming_soon_upi_qr"
+                                } else {
+                                    draft = PendingPaymentDraft(payeeName = qr.payeeName.ifBlank { qr.vpa },
+                                        payeeUpi = qr.vpa, amountRupees = qr.amount?.rupees ?: 0,
+                                        note = qr.note, source = PaySource.QR, fixedPaise = qr.amount?.paise,
+                                        qr = qr, origin = origin)
+                                    go(14)
+                                }
                             }, ::back)
                             14 -> AfterScanScreen(draft, bank, limit, ::review, ::back, onCheckBalanceClick = toBank)
                             15, 20 -> ConfirmPaymentScreen(draft, bank, state.settings.confirmationMode, { go(6) },
@@ -680,18 +718,18 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             32 -> HelpAboutScreen(::back)
                         }
                     }
-                    if (route == 9 || route == 23 || route == 25 || route == 28) {
+                    if (route == 9 || route == 33 || route == 25 || route == 28) {
                         val tab = when (route) {
+                            33 -> "receive"
                             25 -> "history"
-                            23 -> "balance"
                             28 -> "settings"
                             else -> "home"
                         }
                         FloatingBottomNavBar(tab, {
                             root(when (it) {
+                                "receive" -> 33
                                 "settings" -> 28
                                 "history" -> 25
-                                "balance" -> 23
                                 else -> 9
                             })
                         }, scanQr, Modifier.align(Alignment.BottomCenter))
@@ -1043,6 +1081,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                     "locked" -> "Continue is locked"
                     "ready" -> "Did the bank finish setup?"
                     "clear" -> "Clear local history?"
+                    "coming_soon_ussd" -> "USSD Runner (*99#) — Coming Soon"
+                    "coming_soon_upi_id" -> "Pay by UPI ID — Coming Soon"
+                    "coming_soon_upi_qr" -> "Ordinary UPI QR — Coming Soon"
                     else -> "Review bank SMS"
                 }) }, text = {
                     when (modal) {
@@ -1051,6 +1092,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                         "ready" -> Text("Continue only if the bank confirmed setup. You can set a PIN later in the bank session.")
                         "clear" -> Text("This permanently removes local payment records. Check your bank first.")
                         "share" -> Text("Select the original bank debit message, tap Share and choose PayMesh. Shared or pasted messages stay unverified. Never share a PIN or OTP.")
+                        "coming_soon_ussd" -> Text("Inbuilt *99# USSD Runner is pending research and carrier compatibility. Android's public sendUssdRequest() API is single-shot only (no multi-step interactive menus), and Jio does not support *99#.")
+                        "coming_soon_upi_id" -> Text("Direct Pay by UPI ID requires authorised NPCI/PSP/bank integration and is safely disabled while pending feasibility review.")
+                        "coming_soon_upi_qr" -> Text("Ordinary UPI merchant QR payments (upi://pay) are marked Coming Soon while pending feasibility review. Use PayMesh Receive QR for user-to-user identity and Call to Pay (123PAY) for supported voice payments.")
                         else -> Column {
                             Text("Share the bank debit message from Messages to PayMesh, or paste below. Never include a PIN or OTP.")
                             OutlinedTextField(pasted, { pasted = it.take(4096) }, maxLines = 5)
