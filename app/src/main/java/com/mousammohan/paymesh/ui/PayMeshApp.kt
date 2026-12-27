@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,8 +22,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -524,9 +527,43 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             8 -> SetupCallingFullScreenPopup(bank, carrier,
                                 if (setupScan) "Scan and pay" else "Pay a contact", phase,
                                 { modal = if (phase == 2) "ready" else "locked" }, ::back, callState = controls)
-                            9 -> HomeScreen(state, { go(6) }, toBank, scanQr, toPhone, toBank, { go(10) },
-                                toHistory, { go(if (state.waitingTransactions.isEmpty()) 12 else 27) },
-                                toHistory, ::details, { go(28) }, onHelpClick = { go(32) })
+                            9 -> HomeScreen(
+                                state = state,
+                                onAccountSwitcherClick = { go(6) },
+                                onRefreshClick = toBank,
+                                onScanQrClick = scanQr,
+                                onPayContactClick = toPhone,
+                                onBalanceClick = toBank,
+                                onMiniStatementClick = { go(10) },
+                                onWeeklyAnalyticsClick = toHistory,
+                                onWaitingCardClick = { go(if (state.waitingTransactions.isEmpty()) 12 else 27) },
+                                onSeeAllHistoryClick = toHistory,
+                                onTransactionClick = ::details,
+                                onProfileClick = { go(28) },
+                                onHelpClick = { go(32) },
+                                onReceiveClick = { root(33) },
+                                onComingSoonClick = { modal = it }
+                            )
+                            33 -> {
+                                val pmIdentity = remember(prefs.payMeshReceiveId, prefs.payMeshName, prefs.payMeshReceiveMobile) {
+                                    PayMeshIdentity.ensureIdentity(
+                                        existingId = prefs.payMeshReceiveId,
+                                        existingName = prefs.payMeshName.ifBlank { state.settings.userName },
+                                        existingMobile = prefs.payMeshReceiveMobile
+                                    )
+                                }
+                                LaunchedEffect(pmIdentity.receiveId) {
+                                    if (prefs.payMeshReceiveId != pmIdentity.receiveId) {
+                                        update { it.copy(payMeshReceiveId = pmIdentity.receiveId, payMeshName = pmIdentity.displayName) }
+                                    }
+                                }
+                                PayMeshReceiveScreen(
+                                    identity = pmIdentity,
+                                    onUpdateProfile = { newName, newMobile ->
+                                        update { it.copy(payMeshName = newName, payMeshReceiveMobile = newMobile, payMeshReceiveId = pmIdentity.receiveId) }
+                                    }
+                                )
+                            }
                             10 -> MiniStatementScreen(bank, state.transactions, state.weeklySummary.totalPaise,
                                 state.weeklySummary, ::details, toHistory, ::back)
                             11 -> NotificationsScreen(state.notifications,
@@ -535,11 +572,15 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                                 { start(19) }, toBank, { go(10) }, { manual = true; go(13) }, { go(27) },
                                 { modal = "paste" }, ::back)
                             13 -> ScanQrScreen(manual, { qr, origin ->
-                                draft = PendingPaymentDraft(payeeName = qr.payeeName.ifBlank { qr.vpa },
-                                    payeeUpi = qr.vpa, amountRupees = qr.amount?.rupees ?: 0,
-                                    note = qr.note, source = PaySource.QR, fixedPaise = qr.amount?.paise,
-                                    qr = qr, origin = origin)
-                                go(14)
+                                if (!FeatureFlags.ORDINARY_UPI_QR_ENABLED && qr.vpa.isNotBlank()) {
+                                    modal = "coming_soon_upi_qr"
+                                } else {
+                                    draft = PendingPaymentDraft(payeeName = qr.payeeName.ifBlank { qr.vpa },
+                                        payeeUpi = qr.vpa, amountRupees = qr.amount?.rupees ?: 0,
+                                        note = qr.note, source = PaySource.QR, fixedPaise = qr.amount?.paise,
+                                        qr = qr, origin = origin)
+                                    go(14)
+                                }
                             }, ::back)
                             14 -> AfterScanScreen(draft, bank, limit, ::review, ::back, onCheckBalanceClick = toBank)
                             15, 20 -> ConfirmPaymentScreen(draft, bank, state.settings.confirmationMode, { go(6) },
@@ -677,10 +718,20 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             32 -> HelpAboutScreen(::back)
                         }
                     }
-                    if (route == 9 || route == 25 || route == 28) {
-                        val tab = when (route) { 25 -> "history"; 28 -> "settings"; else -> "home" }
+                    if (route == 9 || route == 33 || route == 25 || route == 28) {
+                        val tab = when (route) {
+                            33 -> "receive"
+                            25 -> "history"
+                            28 -> "settings"
+                            else -> "home"
+                        }
                         FloatingBottomNavBar(tab, {
-                            root(when (it) { "settings" -> 28; "history" -> 25; else -> 9 })
+                            root(when (it) {
+                                "receive" -> 33
+                                "settings" -> 28
+                                "history" -> 25
+                                else -> 9
+                            })
                         }, scanQr, Modifier.align(Alignment.BottomCenter))
                     }
                 }
@@ -724,93 +775,297 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                 AlertDialog(onDismissRequest = { error = null }, text = { Text(error.orEmpty()) },
                     confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } })
             } else if (!allRequiredReady || !disclosureAccepted || showDisclosure) {
-                // Step 2: Non-dismissible permission gate. Continue stays blocked until ALL done.
+                // Step 2: Full-screen Bento Required Permissions Gate (Stitch 02 1:1).
+                // Non-dismissible; Continue stays locked until ALL required items are granted.
                 val callPermsOk = hasCallPhone && hasPhoneState
-                AlertDialog(
-                    onDismissRequest = {},
-                    properties = androidx.compose.ui.window.DialogProperties(
-                        dismissOnBackPress = false, dismissOnClickOutside = false
-                    ),
-                    modifier = Modifier.testTag("dialer_disclosure"),
-                    title = { Text("Required permissions") },
-                    text = {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(com.mousammohan.paymesh.ui.theme.ObsidianBg)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .testTag("dialer_disclosure")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                            color = com.mousammohan.paymesh.ui.theme.BronzeBadgeBg,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                com.mousammohan.paymesh.ui.theme.HairlineBorder
+                            )
                         ) {
                             Text(
-                                "PayMesh places 123PAY bank calls directly inside the app with no internet permission. Grant all items below to continue.",
-                                style = MaterialTheme.typography.bodySmall
+                                text = "STEP 0 OF 2 · ANDROID SETUP",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = com.mousammohan.paymesh.ui.theme.AmberPeach,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
-                            Text(
-                                (if (callPermsOk) "✓ " else "○ ") + "Call permissions (Phone & Call state)",
-                                color = if (callPermsOk) com.mousammohan.paymesh.ui.theme.MintReady
-                                else com.mousammohan.paymesh.ui.theme.AmberPeach
+                        }
+                        Text(
+                            text = "Required Permissions",
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontFamily = com.mousammohan.paymesh.ui.theme.PlusJakartaSans,
+                                fontSize = 28.sp,
+                                color = com.mousammohan.paymesh.ui.theme.TextPrimary
                             )
-                            if (!callPermsOk) {
-                                OutlinedButton(
-                                    onClick = { gateCallPerms.launch(arrayOf(CALL_PHONE, READ_PHONE_STATE)) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Allow call permissions") }
+                        )
+                        Text(
+                            text = "PayMesh places 123PAY bank calls inside the app without mobile data. Grant both items below to continue.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = com.mousammohan.paymesh.ui.theme.TextSecondary
+                        )
+
+                        // Card 1: Call & Phone State (Mint when granted, Amber when pending)
+                        val callBg = if (callPermsOk) com.mousammohan.paymesh.ui.theme.BentoMint
+                        else com.mousammohan.paymesh.ui.theme.AmberPeach
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                                .background(callBg)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Call & Phone State",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                    )
+                                )
+                                Surface(
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                    color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                ) {
+                                    Text(
+                                        text = if (callPermsOk) "GRANTED" else "PENDING",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = com.mousammohan.paymesh.ui.theme.BentoCream
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                             Text(
-                                (if (inApp) "✓ " else "○ ") + "Default Phone app (inbuilt dialer)",
-                                color = if (inApp) com.mousammohan.paymesh.ui.theme.MintReady
-                                else com.mousammohan.paymesh.ui.theme.AmberPeach
+                                text = "Lets PayMesh dial 123PAY and read SIM slot status.",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.8f)
+                                )
                             )
-                            if (!inApp) {
-                                OutlinedButton(
-                                    onClick = { requestPhoneRole() },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Set PayMesh as default Phone app") }
+                            if (!callPermsOk) {
+                                Surface(
+                                    onClick = { gateCallPerms.launch(arrayOf(CALL_PHONE, READ_PHONE_STATE)) },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                    color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                ) {
+                                    Text(
+                                        text = "Allow call permissions",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            color = com.mousammohan.paymesh.ui.theme.BentoCream,
+                                            letterSpacing = 0.sp
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Card 2: Default Phone App (Mint when granted, Amber when pending)
+                        val roleBg = if (inApp) com.mousammohan.paymesh.ui.theme.BentoMint
+                        else com.mousammohan.paymesh.ui.theme.AmberPeach
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                                .background(roleBg)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    "Sideloaded APK? If Android blocks it: Open App Info → ⋮ → Allow restricted settings → confirm lock screen → Open Default Apps → Phone app → PayMesh.",
+                                    text = "Default Phone App",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                    )
+                                )
+                                Surface(
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                    color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                ) {
+                                    Text(
+                                        text = if (inApp) "GRANTED" else "PENDING",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = com.mousammohan.paymesh.ui.theme.BentoCream
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Keeps payment calls inside PayMesh with zero system popups.",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = com.mousammohan.paymesh.ui.theme.BentoInk.copy(alpha = 0.8f)
+                                )
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!inApp) {
+                                    Surface(
+                                        onClick = { requestPhoneRole() },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                        color = com.mousammohan.paymesh.ui.theme.BentoInk
+                                    ) {
+                                        Text(
+                                            text = "Open Default Apps",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                color = com.mousammohan.paymesh.ui.theme.BentoCream,
+                                                fontSize = 12.5.sp,
+                                                letterSpacing = 0.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { recheckAllPermissions() },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                    color = com.mousammohan.paymesh.ui.theme.BentoCream
+                                ) {
+                                    Text(
+                                        text = "Check again",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            color = com.mousammohan.paymesh.ui.theme.BentoInk,
+                                            fontSize = 12.5.sp,
+                                            letterSpacing = 0.sp
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Card 3: Restricted Settings guide
+                        com.mousammohan.paymesh.ui.components.DarkBorderedCard(
+                            cornerRadius = 22.dp,
+                            backgroundColor = com.mousammohan.paymesh.ui.theme.CardSurface
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Restricted Settings on Android 13+",
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                            color = com.mousammohan.paymesh.ui.theme.TextPrimary
+                                        )
+                                    )
+                                    Surface(
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                        color = com.mousammohan.paymesh.ui.theme.CardSurfaceElevated,
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            com.mousammohan.paymesh.ui.theme.HairlineBorder
+                                        )
+                                    ) {
+                                        Text(
+                                            text = "GUIDE",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 9.5.sp,
+                                                color = com.mousammohan.paymesh.ui.theme.TextMuted
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "If a toggle is greyed out, open App Info, tap the top-right 3-dot menu, and tap Allow restricted settings. Auto-answer (90s single-use window), auto-DTMF (stops before PIN), speaker ON (≥70%, restored after). No auto SMS read.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = com.mousammohan.paymesh.ui.theme.TextSecondary
                                 )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        onClick = {
+                                            runCatching { context.startActivity(DialerRoleHelper.buildAppInfoIntent(context)) }
+                                        },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                        color = com.mousammohan.paymesh.ui.theme.CardSurfaceElevated,
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            com.mousammohan.paymesh.ui.theme.HairlineBorder
+                                        )
+                                    ) {
+                                        Text(
+                                            text = "Open App Info",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                color = com.mousammohan.paymesh.ui.theme.TextPrimary,
+                                                letterSpacing = 0.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            runCatching { context.startActivity(DialerRoleHelper.buildDefaultAppsIntent(context)) }
+                                        },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                        color = com.mousammohan.paymesh.ui.theme.CardSurfaceElevated,
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            com.mousammohan.paymesh.ui.theme.HairlineBorder
+                                        )
+                                    ) {
+                                        Text(
+                                            text = "Open Default Apps",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                color = com.mousammohan.paymesh.ui.theme.TextPrimary,
+                                                letterSpacing = 0.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = {
-                                    runCatching { context.startActivity(DialerRoleHelper.buildAppInfoIntent(context)) }
-                                }) { Text("Open App Info") }
-                                TextButton(onClick = {
-                                    runCatching { context.startActivity(DialerRoleHelper.buildDefaultAppsIntent(context)) }
-                                }) { Text("Open Default Apps") }
-                            }
-                            Text(
-                                "Auto-answer (90s single-use window, caller ID unverified), auto-DTMF (menu/mobile/amount only, stops before PIN), speaker ON (≥70% vol, restored after). No auto SMS read. PIN digits go only to the bank call.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = com.mousammohan.paymesh.ui.theme.TextSecondary
-                            )
                         }
-                    },
-                    confirmButton = {
-                        Button(
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        com.mousammohan.paymesh.ui.components.PayMeshCapsuleButton(
+                            label = "Continue",
                             enabled = allRequiredReady,
                             onClick = {
                                 InAppCallController.acceptDisclosure(context)
                                 showDisclosure = false
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = com.mousammohan.paymesh.ui.theme.AmberPeach,
-                                contentColor = com.mousammohan.paymesh.ui.theme.TextOnAmber,
-                                disabledContainerColor = com.mousammohan.paymesh.ui.theme.HairlineBorder,
-                                disabledContentColor = com.mousammohan.paymesh.ui.theme.TextMuted
-                            ),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("permission_gate_continue")
-                        ) { Text("CONTINUE") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { recheckAllPermissions() }) {
-                            Text("CHECK AGAIN", color = com.mousammohan.paymesh.ui.theme.AmberPeach)
-                        }
-                    },
-                    containerColor = com.mousammohan.paymesh.ui.theme.CardSurface,
-                    titleContentColor = com.mousammohan.paymesh.ui.theme.TextPrimary,
-                    textContentColor = com.mousammohan.paymesh.ui.theme.TextSecondary,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-                )
+                        )
+                    }
+                }
             } else if (body != null) {
                 ReviewDialog(body, rows, repo, activeId, { dismissShare(); text = null }) { id ->
                     dismissShare()
@@ -826,6 +1081,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                     "locked" -> "Continue is locked"
                     "ready" -> "Did the bank finish setup?"
                     "clear" -> "Clear local history?"
+                    "coming_soon_ussd" -> "USSD Runner (*99#) — Coming Soon"
+                    "coming_soon_upi_id" -> "Pay by UPI ID — Coming Soon"
+                    "coming_soon_upi_qr" -> "Ordinary UPI QR — Coming Soon"
                     else -> "Review bank SMS"
                 }) }, text = {
                     when (modal) {
@@ -834,6 +1092,9 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                         "ready" -> Text("Continue only if the bank confirmed setup. You can set a PIN later in the bank session.")
                         "clear" -> Text("This permanently removes local payment records. Check your bank first.")
                         "share" -> Text("Select the original bank debit message, tap Share and choose PayMesh. Shared or pasted messages stay unverified. Never share a PIN or OTP.")
+                        "coming_soon_ussd" -> Text("Inbuilt *99# USSD Runner is pending research and carrier compatibility. Android's public sendUssdRequest() API is single-shot only (no multi-step interactive menus), and Jio does not support *99#.")
+                        "coming_soon_upi_id" -> Text("Direct Pay by UPI ID requires authorised NPCI/PSP/bank integration and is safely disabled while pending feasibility review.")
+                        "coming_soon_upi_qr" -> Text("Ordinary UPI merchant QR payments (upi://pay) are marked Coming Soon while pending feasibility review. Use PayMesh Receive QR for user-to-user identity and Call to Pay (123PAY) for supported voice payments.")
                         else -> Column {
                             Text("Share the bank debit message from Messages to PayMesh, or paste below. Never include a PIN or OTP.")
                             OutlinedTextField(pasted, { pasted = it.take(4096) }, maxLines = 5)

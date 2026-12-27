@@ -80,25 +80,25 @@ fun rememberReduceMotion(): Boolean {
 }
 
 /**
- * Signature PayMesh choreographed splash logo animation (icon only — NO border, NO box, NO frame):
- * 1. Center hub settles in (0ms, scale 0.82 -> 1.0, fade)
- * 2. 6 spokes radiate outward (70ms overlap)
- * 3. 6 outer nodes pop cleanly into place (180ms overlap, damped 0.82 settle)
- * 4. Hex-star webbing draws in (260ms overlap)
- * 5. Subtle one-shot breath pulse (680ms -> 1080ms) before handing off smoothly
+ * Signature PayMesh Bold Voice P splash animation (icon only — NO text, NO border, NO box, NO frame):
+ * 1. Bold geometric Amber P settles in (0ms, scale 0.85 -> 1.0, fade)
+ * 2. Peach terminal dot pops into the P counter (120ms overlap)
+ * 3. Inner Peach wireless arc sweeps smoothly outward (180ms)
+ * 4. Outer Amber wireless arc sweeps smoothly outward (280ms)
+ * 5. Subtle one-shot breath settle before handing off smoothly
  */
 @Composable
 fun PayMeshAnimatedLogoMark(
     modifier: Modifier = Modifier,
-    size: Dp = 92.dp,
+    size: Dp = 96.dp,
     onAnimationComplete: () -> Unit = {}
 ) {
     val reduceMotion = rememberReduceMotion()
-    val hubAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
-    val hubScale = remember { Animatable(if (reduceMotion) 1f else 0.82f) }
-    val spokeProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
-    val nodeScale = remember { Animatable(if (reduceMotion) 1f else 0f) }
-    val webAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val pAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val pScale = remember { Animatable(if (reduceMotion) 1f else 0.84f) }
+    val dotScale = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val innerSweep = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val outerSweep = remember { Animatable(if (reduceMotion) 1f else 0f) }
     val breathScale = remember { Animatable(1f) }
 
     LaunchedEffect(reduceMotion) {
@@ -108,31 +108,22 @@ fun PayMeshAnimatedLogoMark(
             return@LaunchedEffect
         }
         coroutineScope {
-            // Beat 1: Center hub (Lead)
+            launch { pAlpha.animateTo(1f, tween(280, easing = PayMeshMotion.EaseOut)) }
+            launch { pScale.animateTo(1f, PayMeshMotion.settleSpring()) }
             launch {
-                hubAlpha.animateTo(1f, tween(260, easing = PayMeshMotion.EaseOut))
+                delay(120L)
+                dotScale.animateTo(1f, PayMeshMotion.settleSpring())
             }
-            launch {
-                hubScale.animateTo(1f, PayMeshMotion.settleSpring())
-            }
-            // Beat 2: 6 spokes draw radially outward
-            launch {
-                delay(70L)
-                spokeProgress.animateTo(1f, tween(420, easing = PayMeshMotion.EaseOut))
-            }
-            // Beat 3: 6 outer nodes settle
             launch {
                 delay(180L)
-                nodeScale.animateTo(1f, PayMeshMotion.settleSpring())
+                innerSweep.animateTo(1f, tween(340, easing = PayMeshMotion.EaseOut))
             }
-            // Beat 4: Hex webbing locks in
             launch {
-                delay(270L)
-                webAlpha.animateTo(1f, tween(380, easing = PayMeshMotion.EaseOut))
+                delay(280L)
+                outerSweep.animateTo(1f, tween(380, easing = PayMeshMotion.EaseOut))
             }
         }
-        // Beat 5: Subtle breath settle before handoff
-        breathScale.animateTo(1.04f, tween(200, easing = PayMeshMotion.EaseOut))
+        breathScale.animateTo(1.04f, tween(180, easing = PayMeshMotion.EaseOut))
         breathScale.animateTo(1f, PayMeshMotion.fluidSpring())
         delay(80L)
         onAnimationComplete()
@@ -146,82 +137,82 @@ fun PayMeshAnimatedLogoMark(
                 scaleY = breathScale.value
             }
     ) {
-        val cx = this.size.width / 2f
-        val cy = this.size.height / 2f
-        val center = Offset(cx, cy)
-        val outerR = this.size.minDimension * 0.39f
-        val nodeR = this.size.minDimension * 0.088f
-        val spokeW = this.size.minDimension * 0.07f
-        val webW = this.size.minDimension * 0.055f
+        val s = this.size.minDimension / 108f
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
 
-        val nodes = List(6) { i ->
-            val angle = (i * 60.0 - 90.0) * PI / 180.0
-            Offset(
-                x = cx + (outerR * cos(angle)).toFloat(),
-                y = cy + (outerR * sin(angle)).toFloat()
+        // Offset so visual mass centers optically around the P + arcs
+        val ox = (this.size.width - 108f * s) / 2f - 4f * s
+        val oy = (this.size.height - 108f * s) / 2f
+
+        val pPath = Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            moveTo(ox + 26f * s, oy + 38f * s)
+            cubicTo(ox + 26f * s, oy + 34.4f * s, ox + 28.9f * s, oy + 31.5f * s, ox + 32.5f * s, oy + 31.5f * s)
+            lineTo(ox + 51.5f * s, oy + 31.5f * s)
+            cubicTo(ox + 65.5f * s, oy + 31.5f * s, ox + 75.5f * s, oy + 41.2f * s, ox + 75.5f * s, oy + 54.4f * s)
+            cubicTo(ox + 75.5f * s, oy + 67.6f * s, ox + 65.5f * s, oy + 76.8f * s, ox + 51.5f * s, oy + 76.8f * s)
+            lineTo(ox + 39.2f * s, oy + 76.8f * s)
+            lineTo(ox + 39.2f * s, oy + 91.5f * s)
+            cubicTo(ox + 39.2f * s, oy + 93.7f * s, ox + 37.4f * s, oy + 95.5f * s, ox + 35.2f * s, oy + 95.5f * s)
+            lineTo(ox + 30.0f * s, oy + 95.5f * s)
+            cubicTo(ox + 27.8f * s, oy + 95.5f * s, ox + 26.0f * s, oy + 93.7f * s, ox + 26.0f * s, oy + 91.5f * s)
+            close()
+            // Inner counter hole
+            moveTo(ox + 39.2f * s, oy + 43.2f * s)
+            lineTo(ox + 39.2f * s, oy + 65.2f * s)
+            lineTo(ox + 50.8f * s, oy + 65.2f * s)
+            cubicTo(ox + 58.2f * s, oy + 65.2f * s, ox + 63.0f * s, oy + 60.8f * s, ox + 63.0f * s, oy + 54.2f * s)
+            cubicTo(ox + 63.0f * s, oy + 47.6f * s, ox + 58.2f * s, oy + 43.2f * s, ox + 50.8f * s, oy + 43.2f * s)
+            close()
+        }
+
+        // Bold geometric Amber P
+        val ps = pScale.value
+        if (pAlpha.value > 0.01f) {
+            drawContext.canvas.save()
+            drawContext.canvas.translate(center.x, center.y)
+            drawContext.canvas.scale(ps, ps)
+            drawContext.canvas.translate(-center.x, -center.y)
+            drawPath(pPath, color = AmberPeach.copy(alpha = pAlpha.value.coerceIn(0f, 1f)))
+            drawContext.canvas.restore()
+        }
+
+        // Center solid Peach dot inside P loop
+        if (dotScale.value > 0.01f) {
+            drawCircle(
+                color = AmberPeachBright,
+                radius = 7.4f * s * dotScale.value,
+                center = Offset(ox + 50.2f * s, oy + 54.2f * s)
             )
         }
 
-        // Hex-star webbing
-        val wAlpha = webAlpha.value
-        if (wAlpha > 0.01f) {
-            for (i in 0 until 6) {
-                val next = nodes[(i + 1) % 6]
-                val mid = Offset((nodes[i].x + next.x) * 0.5f, (nodes[i].y + next.y) * 0.5f)
-                val innerMid = Offset(
-                    mid.x + (cx - mid.x) * 0.24f,
-                    mid.y + (cy - mid.y) * 0.24f
-                )
-                drawLine(
-                    color = AmberPeach.copy(alpha = wAlpha),
-                    start = nodes[i],
-                    end = innerMid,
-                    strokeWidth = webW,
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = AmberPeach.copy(alpha = wAlpha),
-                    start = innerMid,
-                    end = next,
-                    strokeWidth = webW,
-                    cap = StrokeCap.Round
-                )
-            }
-        }
-
-        // Six spokes extending outward from hub
-        val sProg = spokeProgress.value
-        val nScale = nodeScale.value
-        nodes.forEachIndexed { idx, pt ->
-            val end = Offset(
-                x = cx + (pt.x - cx) * sProg,
-                y = cy + (pt.y - cy) * sProg
+        // Inner wireless arc (#FAB888)
+        if (innerSweep.value > 0.01f) {
+            val rIn = 27.5f * s
+            drawArc(
+                color = AmberPeachBright,
+                startAngle = -90f,
+                sweepAngle = 92f * innerSweep.value,
+                useCenter = false,
+                topLeft = Offset(ox + 52f * s - rIn, oy + 54f * s - rIn),
+                size = androidx.compose.ui.geometry.Size(rIn * 2f, rIn * 2f),
+                style = Stroke(width = 6.8f * s, cap = StrokeCap.Round)
             )
-            if (sProg > 0.01f) {
-                drawLine(
-                    color = AmberPeach.copy(alpha = sProg.coerceIn(0f, 1f)),
-                    start = center,
-                    end = end,
-                    strokeWidth = spokeW,
-                    cap = StrokeCap.Round
-                )
-            }
-            if (nScale > 0.01f) {
-                drawCircle(
-                    color = (if (idx == 1 || idx == 4) AmberPeachBright else AmberPeach)
-                        .copy(alpha = nScale.coerceIn(0f, 1f)),
-                    radius = nodeR * (0.6f + 0.4f * nScale),
-                    center = pt
-                )
-            }
         }
 
-        // Center hub node
-        drawCircle(
-            color = AmberPeach.copy(alpha = hubAlpha.value.coerceIn(0f, 1f)),
-            radius = nodeR * 1.48f * hubScale.value,
-            center = center
-        )
+        // Outer wireless arc (#F7944A)
+        if (outerSweep.value > 0.01f) {
+            val rOut = 39.2f * s
+            drawArc(
+                color = AmberPeach,
+                startAngle = -90f,
+                sweepAngle = 92f * outerSweep.value,
+                useCenter = false,
+                topLeft = Offset(ox + 52f * s - rOut, oy + 54f * s - rOut),
+                size = androidx.compose.ui.geometry.Size(rOut * 2f, rOut * 2f),
+                style = Stroke(width = 6.8f * s, cap = StrokeCap.Round)
+            )
+        }
     }
 }
 

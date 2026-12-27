@@ -9,15 +9,15 @@ import androidx.compose.ui.unit.dp
 
 private val PayMeshDarkColorScheme = darkColorScheme(
     primary = AmberPeach,
-    onPrimary = TextOnAmber,
+    onPrimary = BentoInk,
     primaryContainer = BronzeBadgeBg,
     onPrimaryContainer = AmberPeach,
     secondary = AmberPeachBright,
-    onSecondary = TextOnAmber,
+    onSecondary = BentoInk,
     secondaryContainer = BronzeBadgeBg,
     onSecondaryContainer = AmberPeachBright,
-    tertiary = MintReady,
-    onTertiary = TextOnAmber,
+    tertiary = BentoMint,
+    onTertiary = BentoInk,
     background = ObsidianBg,
     onBackground = TextPrimary,
     surface = ObsidianBg,
@@ -32,17 +32,17 @@ private val PayMeshDarkColorScheme = darkColorScheme(
     surfaceContainerHighest = CardSurfaceElevated,
     outline = HairlineBorderStrong,
     outlineVariant = HairlineBorder,
-    error = ErrorCoral,
-    onError = TextOnAmber,
+    error = BentoCoral,
+    onError = BentoInk,
     errorContainer = ErrorBg,
-    onErrorContainer = ErrorCoral
+    onErrorContainer = BentoCoral
 )
 
 val PayMeshShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(18.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

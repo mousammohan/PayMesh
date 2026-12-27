@@ -1,15 +1,15 @@
-# PayMesh 1.0 for Android · Build 31 (Apple Fluid UI & Motion)
+# PayMesh 1.0 for Android · Build 34 (Stitch Dark Bento · Bold Voice P · Offline Receive QR)
 
 PayMesh prepares UPI 123PAY payment details offline and places a bank voice call from Android after you tap **Continue**. It requires mobile signal only (no mobile data/Wi-Fi). **No `INTERNET` permission**, no sign-in, no accessibility service, no overlay, no wallet balance, and no PIN/OTP storage.
 
 > Distributed via **GitHub only** (no Google Play publish).
 
-## Download Build 31 APK (Android 10–16 / API 29–36)
+## Download Build 34 APK (Android 10–16 / API 29–36)
 
-- **Latest Build 31 APKs (GitHub Release — direct download):** [PayMesh Build 31 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build31)
+- **Latest Build 34 APKs (GitHub Release — direct download):** [PayMesh Build 34 Release](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build34)
   - `PayMesh-nosms-debug.apk` (`com.mousammohan.paymesh.nosms`) — **recommended** (zero SMS permission)
   - `PayMesh-voice-debug.apk` (`com.mousammohan.paymesh`) — separate package ID (auto SMS read disabled on Confirm)
-- **Previous Releases:** [Build 30](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build30) · [Build 28](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build28)
+- **Previous Releases:** [Build 31](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build31) · [Build 30](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build30) · [Build 28](https://github.com/mousammohan/PayMesh/releases/tag/v1.0-build28)
 - **GitHub Actions builds & unit-test reports:** [Open Android builds](https://github.com/mousammohan/PayMesh/actions/workflows/android.yml)
 
 ### Low Balance? How to Know
@@ -17,10 +17,12 @@ PayMesh prepares UPI 123PAY payment details offline and places a bank voice call
 - Tap **CHECK BALANCE** on Home, Amount, or Confirm to call your bank's 123PAY balance menu directly inside PayMesh.
 - If your balance is low during a payment call, the bank announces *"Insufficient balance"* or declines before debiting. You can record **`INSUFFICIENT BALANCE`** honestly in local history after the call.
 
-### UI & Typography (Build 28)
-- Flat matte `#050403` obsidian surfaces with crisp `1dp` hairline borders (removed decorative radial glow halos & gradient card borders).
-- **Plus Jakarta Sans Bold** display numerals (`tnum` tabular figures), **Inter** body, **JetBrains Mono** for UPI IDs/mobile numbers/references, and intentional **BOLD ALL-CAPS** section headers & status labels.
-- Solid `#F7944A` primary actions, `#FAB888` secondary accents, and borderless 6-node logo mark.
+### UI & Features (Build 34)
+- **Stitch Dark-Canvas Color-Block Bento UI:** `#050403` obsidian canvas, `#F7944A` Primary Amber, `#FAB888` Secondary Peach, `#F6EFE7` Warm Cream, `#120E0B` dark ink, and semantic Bento accents (`#9EF0A6` Mint, `#A7DCFA` Sky, `#C7A8FF` Lavender, `#FF725E` Coral).
+- **Bold Voice P Icon-Only Logo:** Zero text, zero border, zero box, zero frame across Splash, launcher icon, and header.
+- **PayMesh-to-PayMesh QR Receiving (offline, zero `INTERNET`):** Unique `PM-XXXX-XXXX` receiving ID, local ZXing QR bitmap, copy/share details, and editable receiving profile.
+- **Symmetric 5-slot Bento Nav:** `Home | Receive | Scan (circular Amber QR FAB) | Activity | Profile`.
+- **Coming Soon Safeguards:** `*99# USSD Runner`, `Pay by UPI ID`, and `Ordinary UPI QR` stay safely visible as **`COMING SOON`** pending carrier reliability / NPCI authorisation.
 
 ### Android 16 (API 36) Compatibility
 - Compiled and targeted for **Android 16 (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 29`)** with **AGP 8.9.1 / Gradle 8.11.1**.

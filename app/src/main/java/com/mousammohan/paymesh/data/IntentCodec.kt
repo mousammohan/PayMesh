@@ -96,6 +96,7 @@ object IntentCodec {
         put("overlay", s.overlayGuideEnabled); put("lowerVolume", s.lowerCallVolume)
         put("vibrate", s.vibrateOnResult); put("installOptIn", s.installCountOptIn)
         put("launches", s.launchCount); put("reduceMotion", s.reduceMotion)
+        put("pmName", s.payMeshName); put("pmId", s.payMeshReceiveId); put("pmMobile", s.payMeshReceiveMobile)
     }.toString()
 
     fun decodeSettings(text: String): AppSettings {
@@ -123,6 +124,9 @@ object IntentCodec {
             dynamicColour = o.optBoolean("dynamic"), overlayGuideEnabled = o.optBoolean("overlay", false),
             lowerCallVolume = o.optBoolean("lowerVolume"), vibrateOnResult = o.optBoolean("vibrate", true),
             installCountOptIn = o.optBoolean("installOptIn"), launchCount = o.optInt("launches"),
+            payMeshName = o.optString("pmName"),
+            payMeshReceiveId = o.optString("pmId"),
+            payMeshReceiveMobile = o.optString("pmMobile"),
         ).also {
                 require(it.ivrNumber in com.mousammohan.paymesh.domain.Rails.IVR_NUMBERS)
             }
