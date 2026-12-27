@@ -1,0 +1,41 @@
+name: Publish Release APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload APKs to"
+        required: true
+        default: "v1.0-build34"
+      run_id:
+        description: "Android CI run ID containing the APK artifacts"
+        required: true
+        default: "52066898597"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  upload:
+    name: Download CI APKs and upload to GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download APKs from Android CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apks
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n PayMesh-nosms-debug -D apks
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n PayMesh-voice-debug -D apks
+          cp apks/app-noSms-debug.apk apks/PayMesh-nosms-debug.apk
+          cp apks/app-voice-debug.apk apks/PayMesh-voice-debug.apk
+          ls -lh apks/PayMesh-*.apk
+
+      - name: Upload APKs to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ inputs.tag }}" apks/PayMesh-nosms-debug.apk apks/PayMesh-voice-debug.apk --repo "${{ github.repository }}" --clobber
+          gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" --json assets --jq '.assets[] | "\(.name): \(.size) bytes (\(.state))"'
