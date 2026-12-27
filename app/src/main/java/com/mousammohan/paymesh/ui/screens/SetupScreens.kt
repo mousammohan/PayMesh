@@ -411,28 +411,26 @@ private fun CarrierSelectorCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
-        targetValue = if (selected) SelectedTileBg.copy(alpha = 0.94f) else Color(0xCC110D0A),
+        targetValue = if (selected) com.mousammohan.paymesh.ui.theme.AmberPeach else com.mousammohan.paymesh.ui.theme.CardSurface,
         label = "carrierBgColor"
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) SelectedTileBorder else HairlineBorderStrong.copy(alpha = 0.55f),
-        label = "carrierBorderColor"
-    )
+    val ink = if (selected) com.mousammohan.paymesh.ui.theme.BentoInk else TextPrimary
+    val iconTint = if (selected) com.mousammohan.paymesh.ui.theme.BentoInk else TextSecondary
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         modifier = modifier
             .iosPressScale(interactionSource, 0.955f)
-            .height(58.dp)
+            .height(60.dp)
             .testTag(testTag),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = bgColor,
-        border = BorderStroke(if (selected) 1.25.dp else 1.dp, borderColor)
+        border = if (selected) null else BorderStroke(1.dp, com.mousammohan.paymesh.ui.theme.HairlineBorder)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 15.dp),
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -443,7 +441,7 @@ private fun CarrierSelectorCard(
                 Icon(
                     imageVector = Icons.Outlined.SignalCellularAlt,
                     contentDescription = name,
-                    tint = if (selected) AmberPeach else TextSecondary,
+                    tint = iconTint,
                     modifier = Modifier.size(19.dp)
                 )
                 Text(
@@ -452,24 +450,32 @@ private fun CarrierSelectorCard(
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.5.sp,
-                        color = TextPrimary
+                        color = ink
                     ),
                     maxLines = 1
                 )
             }
             if (selected) {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = "Selected",
-                    tint = AmberPeach,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(com.mousammohan.paymesh.ui.theme.BentoInk),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = "Selected",
+                        tint = com.mousammohan.paymesh.ui.theme.BentoCream,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             } else {
                 Box(
                     modifier = Modifier
                         .size(18.dp)
                         .clip(CircleShape)
-                        .border(1.4.dp, HairlineBorderStrong, CircleShape)
+                        .border(1.4.dp, com.mousammohan.paymesh.ui.theme.HairlineBorder, CircleShape)
                 )
             }
         }
@@ -485,51 +491,74 @@ private fun BankPillTile(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
-        targetValue = if (selected) SelectedTileBg else Color(0xCC0C0907),
+        targetValue = if (selected) com.mousammohan.paymesh.ui.theme.BentoCream else com.mousammohan.paymesh.ui.theme.CardSurface,
         label = "bankTileBg"
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) SelectedTileBorder else HairlineBorderStrong.copy(alpha = 0.55f),
-        label = "bankTileBorder"
-    )
+    val badgeColor = when (bank.code.uppercase()) {
+        "HDFC", "ICICI" -> com.mousammohan.paymesh.ui.theme.AmberPeach
+        "SBI", "PNB" -> com.mousammohan.paymesh.ui.theme.BentoSky
+        "AXIS", "KOTAK" -> com.mousammohan.paymesh.ui.theme.BentoLavender
+        else -> com.mousammohan.paymesh.ui.theme.BentoMint
+    }
+    val ink = if (selected) com.mousammohan.paymesh.ui.theme.BentoInk else TextPrimary
+    val monogram = bank.displayName.replace("\n", " ").trim().take(2).uppercase()
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         modifier = modifier
             .iosPressScale(interactionSource, 0.96f)
-            .height(56.dp)
+            .height(58.dp)
             .testTag("setup_bank_${bank.code}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = bgColor,
-        border = BorderStroke(if (selected) 1.25.dp else 1.dp, borderColor)
+        border = if (selected) null else BorderStroke(1.dp, com.mousammohan.paymesh.ui.theme.HairlineBorder)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) com.mousammohan.paymesh.ui.theme.BentoInk else badgeColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = monogram,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.sp,
+                        color = if (selected) com.mousammohan.paymesh.ui.theme.BentoCream else com.mousammohan.paymesh.ui.theme.BentoInk
+                    )
+                )
+            }
             Text(
-                text = bank.displayName,
+                text = bank.displayName.replace("\n", " "),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    lineHeight = 16.sp,
-                    color = TextPrimary
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    lineHeight = 15.sp,
+                    color = ink
                 ),
                 maxLines = 2,
-                textAlign = if (bank.displayName.contains("\n")) TextAlign.Center else TextAlign.Start,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            if (selected) Icon(
-                imageVector = Icons.Outlined.CheckCircle,
-                contentDescription = "Selected",
-                tint = AmberPeach,
-                modifier = Modifier.size(21.dp)
-            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = "Selected",
+                    tint = com.mousammohan.paymesh.ui.theme.BentoInk,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
