@@ -67,3 +67,16 @@ Requires JDK 17, Android SDK 34, and Gradle 8.7 (or run GitHub Actions `android.
 ```
 
 Read [SECURITY.md](SECURITY.md) before testing on a real phone. For UI guidance, see [.agents/skills/paymesh-openui/SKILL.md](.agents/skills/paymesh-openui/SKILL.md).
+
+---
+
+## Tech stack
+Kotlin, Jetpack Compose, Android (minSdk 29, target/compile SDK 36), Gradle, CameraX, ZXing for QR. No `INTERNET` permission in the app.
+
+## Installation / setup
+- Easiest: download the latest APK from [Releases](https://github.com/mousammohan/PayMesh/releases) and install it on Android 10+.
+- From source: open the project in Android Studio, let Gradle sync, then run the `app` module on a real device (telephony features need a real phone with mobile signal).
+
+## Live demo / download
+Latest release: [https://github.com/mousammohan/PayMesh/releases](https://github.com/mousammohan/PayMesh/releases)
+UI preview: [https://mousammohan.github.io/paymeshui/](https://mousammohan.github.io/paymeshui/)
