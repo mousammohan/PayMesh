@@ -571,17 +571,42 @@ private fun LiveScreens(repo: PayMeshRepository, initial: AppSettings, openInten
                             12 -> QuickActionsScreen(state.waitingTransactions.size, scanQr, toPhone,
                                 { start(19) }, toBank, { go(10) }, { manual = true; go(13) }, { go(27) },
                                 { modal = "paste" }, ::back)
-                            13 -> ScanQrScreen(manual, { qr, origin ->
-                                if (!FeatureFlags.ORDINARY_UPI_QR_ENABLED && qr.vpa.isNotBlank()) {
-                                    modal = "coming_soon_upi_qr"
-                                } else {
-                                    draft = PendingPaymentDraft(payeeName = qr.payeeName.ifBlank { qr.vpa },
-                                        payeeUpi = qr.vpa, amountRupees = qr.amount?.rupees ?: 0,
-                                        note = qr.note, source = PaySource.QR, fixedPaise = qr.amount?.paise,
-                                        qr = qr, origin = origin)
-                                    go(14)
-                                }
-                            }, ::back)
+                            13 -> ScanQrScreen(
+                                manual = manual,
+                                onScanned = { qr, origin ->
+                                    if (!FeatureFlags.ORDINARY_UPI_QR_ENABLED && qr.vpa.isNotBlank()) {
+                                        modal = "coming_soon_upi_qr"
+                                    } else {
+                                        draft = PendingPaymentDraft(
+                                            payeeName = qr.payeeName.ifBlank { qr.vpa },
+                                            payeeUpi = qr.vpa,
+                                            amountRupees = qr.amount?.rupees ?: 0,
+                                            note = qr.note,
+                                            source = PaySource.QR,
+                                            fixedPaise = qr.amount?.paise,
+                                            qr = qr,
+                                            origin = origin
+                                        )
+                                        go(14)
+                                    }
+                                },
+                                onBackClick = ::back,
+                                onPayMeshQrScanned = { pm ->
+                                    if (pm.mobileDigits.isNotBlank()) {
+                                        draft = PendingPaymentDraft(
+                                            payeeName = pm.displayName,
+                                            payeePhone = pm.mobileDigits,
+                                            payeeUpi = "",
+                                            source = PaySource.PHONE,
+                                            origin = PaymentSource.QR_CAMERA
+                                        )
+                                        go(18)
+                                    } else {
+                                        root(33)
+                                    }
+                                },
+                                onOpenReceiveQr = { root(33) }
+                            )
                             14 -> AfterScanScreen(draft, bank, limit, ::review, ::back, onCheckBalanceClick = toBank)
                             15, 20 -> ConfirmPaymentScreen(draft, bank, state.settings.confirmationMode, { go(6) },
                                 "123PAY Bank call · " + prefs.ivrNumber, {
