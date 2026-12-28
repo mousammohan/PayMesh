@@ -93,7 +93,9 @@ fun ScanQrScreen(
     manual: Boolean,
     onScanned: (UpiQrPayment, PaymentSource) -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPayMeshQrScanned: ((PayMeshIdentity) -> Unit)? = null,
+    onOpenReceiveQr: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var control by remember { mutableStateOf<androidx.camera.core.CameraControl?>(null) }
@@ -118,17 +120,44 @@ fun ScanQrScreen(
     val scope = rememberCoroutineScope()
     var filling by remember { mutableStateOf(false) }
     var delivered by remember { mutableStateOf(false) }
+    var detectedPayMesh by remember { mutableStateOf<PayMeshIdentity?>(null) }
     fun handle(value: String?, source: PaymentSource) {
-        if (delivered || (filling && source == PaymentSource.QR_CAMERA)) return
+        if (delivered || detectedPayMesh != null || (filling && source == PaymentSource.QR_CAMERA)) return
         if (value == null) {
             galleryStatus = "Could not read a QR code in this image. Try a sharper, brighter, uncropped photo."
             return
         }
+        // Check PayMesh Receive QR FIRST so PayMesh-to-PayMesh QR always scans cleanly.
+        when (val pm = PayMeshIdentity.parse(value)) {
+            is PayMeshIdentity.ParseResult.Valid -> {
+                galleryStatus = null
+                if (onPayMeshQrScanned != null) {
+                    detectedPayMesh = pm.identity
+                } else {
+                    delivered = true
+                    onScanned(UpiQrPayment(pm.identity.mobileDigits.ifBlank { pm.identity.receiveId }, pm.identity.displayName), source)
+                }
+                return
+            }
+            is PayMeshIdentity.ParseResult.OrdinaryUpiQr -> {
+                if (!FeatureFlags.ORDINARY_UPI_QR_ENABLED) {
+                    galleryStatus = "Ordinary UPI QR Scan & Pay is Coming Soon. Scan a PayMesh Receive QR instead."
+                    return
+                }
+            }
+            is PayMeshIdentity.ParseResult.Invalid -> {
+                // Fall through to UpiQrParser if it's not a paymesh:// URI
+            }
+        }
         when (val parsed = UpiQrParser.parse(value)) {
             is QrParseResult.Error -> galleryStatus = parsed.reason.userMessage()
             is QrParseResult.Ok -> {
-                delivered = true
-                onScanned(parsed.payment, source)
+                if (!FeatureFlags.ORDINARY_UPI_QR_ENABLED) {
+                    galleryStatus = "Ordinary UPI QR Scan & Pay is Coming Soon. Scan a PayMesh Receive QR instead."
+                } else {
+                    delivered = true
+                    onScanned(parsed.payment, source)
+                }
             }
         }
     }
@@ -151,6 +180,36 @@ fun ScanQrScreen(
             Text("Reading the selected QR image on this device.")
         }
         return
+    }
+    detectedPayMesh?.let { identity ->
+        AlertDialog(
+            onDismissRequest = { detectedPayMesh = null },
+            title = { Text("PayMesh user found") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(identity.displayName, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("Receiving ID: ${identity.receiveId}", style = MaterialTheme.typography.bodyMedium, color = AmberPeach)
+                    if (identity.mobileDigits.isNotBlank()) {
+                        Text("Mobile (for 123PAY): +91 ${identity.mobileDigits}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "Local QR format verified offline. This autofills recipient details — it does not move money automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    detectedPayMesh = null
+                    delivered = true
+                    onPayMeshQrScanned?.invoke(identity)
+                }) { Text(if (identity.mobileDigits.isNotBlank()) "Continue to Call to Pay" else "Done", color = AmberPeach) }
+            },
+            dismissButton = {
+                TextButton(onClick = { detectedPayMesh = null }) { Text("Scan again") }
+            }
+        )
     }
     if (showManualUpiSheet) {
         var upi by remember { mutableStateOf("") }
@@ -205,7 +264,7 @@ fun ScanQrScreen(
                     )
                 }
             }
-            Text("Scan a UPI QR", style = MaterialTheme.typography.headlineSmall)
+            Text("Scan PayMesh QR", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(20.dp))
                 Box(
                     modifier = Modifier
@@ -265,9 +324,10 @@ fun ScanQrScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = galleryStatus ?: "Point at any shop UPI QR code",
+                    text = galleryStatus ?: "Point at any PayMesh Receive QR code",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (galleryStatus != null) AmberPeach else TextSecondary
+                    color = if (galleryStatus != null) AmberPeach else TextSecondary,
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
